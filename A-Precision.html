@@ -807,7 +807,11 @@ select.tr-in{text-align:left;cursor:pointer;-webkit-appearance:none;appearance:n
 .pr-psec{padding:16px 0;border-top:1px solid var(--border)}
 .pr-psec:first-of-type{border-top:none}
 .pr-psec-h{display:flex;justify-content:space-between;align-items:center;font-size:.82rem;font-weight:700;color:var(--text);margin-bottom:10px}
-@media (max-width:1150px){.pr-main,.pr-split,.pr-chat,.pr-two{grid-template-columns:1fr}.pr-stats{grid-template-columns:1fr}.pr-sticky{position:static}.pr-legend{margin-left:0}}
+.pr-val{font-weight:700;font-size:.84rem;color:var(--text);font-variant-numeric:tabular-nums;white-space:nowrap}
+.pr-spin{display:inline-block;width:12px;height:12px;border:2px solid currentColor;border-right-color:transparent;border-radius:50%;animation:spin .8s linear infinite;flex-shrink:0}
+.pr-stagechip.near b{color:#93C5FD}
+.pr-note{font-size:.8rem;color:#93C5FD;background:rgba(59,130,246,.08);border:1px solid rgba(59,130,246,.25);border-radius:8px;padding:8px 10px;margin-bottom:8px;display:flex;gap:6px;align-items:center}
+@media (max-width:1150px){.pr-main,.pr-split,.pr-chat,.pr-two{grid-template-columns:1fr}.pr-stats{grid-template-columns:1fr}.pr-sticky{position:static}.pr-legend{margin-left:0}#pr-opp-list,#pr-co-list{max-height:60vh;overflow-y:auto}}
 
 /* COMPLIANCE TRACKER */
 .comp-stats{display:grid;grid-template-columns:repeat(4,1fr);gap:12px}
@@ -1226,6 +1230,7 @@ const ICONS={
   upload:`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="16 16 12 12 8 16"/><line x1="12" y1="12" x2="12" y2="21"/><path d="M20.39 18.39A5 5 0 0 0 18 9h-1.26A8 8 0 1 0 3 16.3"/></svg>`,
   calendar:`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2" ry="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>`,
   camera:`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg>`,
+  refresh:`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="23 4 23 10 17 10"/><polyline points="1 20 1 14 7 14"/><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"/></svg>`,
 };
 const icon=(k,cls='')=>`<span class="icon-wrap" style="display:inline-flex;align-items:center;${cls?'':'width:16px;height:16px'}">${ICONS[k]||''}</span>`;
 const CLAUDE_ICON_SVG='<svg viewBox="-16 -16 32 32" width="14" height="14" fill="currentColor" style="vertical-align:-2px;margin-right:6px" aria-hidden="true">'
@@ -1427,6 +1432,8 @@ function renderShell(content,activePage){
       }
     },0);
   }
+  // Prospect's weekly Planning Portal check: runs once per session when it's due.
+  if(!_prFeedTried)setTimeout(_prAutoCheck,1500);
 }
 
 /* ================================================================
@@ -11903,20 +11910,25 @@ const PR_WON=['awarded','in_progress','completed'];
 const PR_OPEN=['estimating','submitted','awaiting_decision'];
 const PR_PLANT=new Set(['excavators','loaders_skid_steers','rollers_compaction','trucks_tippers','dumpers','water_carts','vac_trucks','attachments','small_plant']);
 const PR_LBL={verified:['badge-green','✓ Verified','✓','Checked against a source'],ai:['badge-purple','✦ AI recommendation','✦','The AI’s suggestion, not a fact'],lead:['badge-amber','? Unverified lead','?','Not confirmed — check before acting']};
-let _prView='overview',_prLastView=null,_prOppSel=null,_prOppStatus='active',_prInside=false,_prOppQ='',_prCoSel=null,_prCoStage=null,_prCoQ='';
+let _prView='overview',_prLastView=null,_prOppSel=null,_prOppStatus='active',_prInside=false,_prOppQ='',_prCoSel=null,_prCoStage=null,_prCoQ='',_prCoMode='list',_prComSel=null;
 let _prMap=null,_prCircle=null,_prTiles=null,_prPins={},_prMapStyle='map',_prLoc=null,_prLocTimer=null,_prTmp=null;
+let _prFeedBusy=false,_prFeedTried=false,_prFeedErr=null;
+// NSW Planning Portal open data (Creative Commons Attribution), read through the "prospect-feeds" Edge Function.
+const PR_FEED_SRC={cc:'https://www.planningportal.nsw.gov.au/opendata/dataset/online-pcc-data-api',da:'https://www.planningportal.nsw.gov.au/opendata/dataset/online-da-data-api'};
 
 /* ---------- data ---------- */
 function _prDefaults(){return{version:1,profile:{about:'',radius_km:100,services:[],plant_extra:[],industries:[],min_value:'',max_value:'',showcase_hidden:[],
-  auto:{enabled:true,day:'Monday',time:'06:00',max_searches:20,monthly_limit:''}},companies:[],opportunities:[],followups:[],activities:[],contact_meta:{}};}
+  auto:{enabled:true,day:'Monday',time:'06:00',cc_min:5000000,da_min:10000000,max_searches:20,monthly_limit:''}},companies:[],opportunities:[],followups:[],activities:[],contact_meta:{},
+  coming:[],feeds:{last_run:null,last_to:null,last_counts:null,seen:{}}};}
 function _prGet(){
   if(_prData)return _prData;
   let d=null;try{d=JSON.parse(localStorage.getItem(_PR_KEY)||'null');}catch(e){}
   const def=_prDefaults();
   if(!d||typeof d!=='object'){_prData=def;return _prData;}
   const p=d.profile||{};
-  _prData={...def,...d,profile:{...def.profile,...p,auto:{...def.profile.auto,...(p.auto||{})}},contact_meta:d.contact_meta||{}};
-  ['companies','opportunities','followups','activities'].forEach(k=>{if(!Array.isArray(_prData[k]))_prData[k]=[];});
+  _prData={...def,...d,profile:{...def.profile,...p,auto:{...def.profile.auto,...(p.auto||{})}},contact_meta:d.contact_meta||{},feeds:{...def.feeds,...(d.feeds||{})}};
+  if(!_prData.feeds.seen||typeof _prData.feeds.seen!=='object')_prData.feeds.seen={};
+  ['companies','opportunities','followups','activities','coming'].forEach(k=>{if(!Array.isArray(_prData[k]))_prData[k]=[];});
   return _prData;
 }
 const _prMissingTable=e=>!!e&&(e.code==='42P01'||e.code==='PGRST205'||/does not exist|schema cache|could not find the table/i.test(e.message||''));
@@ -11945,6 +11957,61 @@ const _prRel=n=>n<0?`${-n}d overdue`:n===0?'Today':n===1?'Tomorrow':`in ${n} day
 const _prRelCls=n=>n<3?'days-red':n<7?'days-orange':'days-green';
 const _prTime=t=>{const[h,m]=String(t||'06:00').split(':').map(Number);const hh=h%12||12,ap=h>=12?'pm':'am';return m?`${hh}:${String(m).padStart(2,'0')}${ap}`:`${hh}${ap}`;};
 const _prShortLoc=s=>String(s||'').split(',')[0].trim();
+const _prMoney=n=>{n=+n||0;const f=(v,u)=>'$'+(v>=100?Math.round(v):Math.round(v*10)/10)+u;return n>=1e9?f(n/1e9,'B'):n>=1e6?f(n/1e6,'M'):n>=1e3?'$'+Math.round(n/1e3)+'K':'$'+Math.round(n);};
+const _prTitle=s=>String(s||'').toLowerCase().replace(/(^|[\s\-/(])([a-z])/g,(m,a,b)=>a+b.toUpperCase());
+const _prCap=s=>{s=String(s||'').trim();return s?s.charAt(0).toUpperCase()+s.slice(1):'';};
+// Builder names on the Planning Portal are often in capitals ("EDWARDS U PTY LIMITED & Others"): tidy mostly-capital
+// names for display, keeping acronyms like FDC or NSW. Names already in mixed case ("TQM Design & Construct") stay as typed.
+const _prTidyCo=s=>{s=String(s||'').trim().replace(/\s+/g,' ');const up=(s.match(/[A-Z]/g)||[]).length,lo=(s.match(/[a-z]/g)||[]).length;if(!s||up<=lo*2)return s;
+  return s.toLowerCase().replace(/[a-z0-9][a-z0-9.&'’]*/g,w=>/^(pty|ltd)\.?$/.test(w)?w.charAt(0).toUpperCase()+w.slice(1)
+    :/^(nsw|vic|qld|act|wa|sa|tas|nt)$/.test(w)||/^([a-z]\.)+$/.test(w)||(w.length<=4&&!/[aeiouy]/.test(w))?w.toUpperCase():w.charAt(0).toUpperCase()+w.slice(1));};
+// Looser company key for builders, so "Texco Construction (NSW) Pty Ltd" matches "Texco Constructions".
+const _prBKey=s=>_prNorm(s).replace(/\b(nsw|vic|qld|act|wa|sa|tas|nt|australia|aust|the)\b/g,' ').replace(/\bconstructions\b/g,'construction').replace(/\s+/g,' ').trim();
+const _PR_ABBR={ST:'STREET',RD:'ROAD',AVE:'AVENUE',AV:'AVENUE',DR:'DRIVE',PDE:'PARADE',PL:'PLACE',CRES:'CRESCENT',CL:'CLOSE',LN:'LANE',HWY:'HIGHWAY',BLVD:'BOULEVARD',BVD:'BOULEVARD',CT:'COURT',CCT:'CIRCUIT',TCE:'TERRACE',ESP:'ESPLANADE',PKWY:'PARKWAY',SQ:'SQUARE'};
+const _prSiteKey=a=>String(a||'').toUpperCase().replace(/[^A-Z0-9]+/g,' ').trim().split(' ').map(w=>_PR_ABBR[w]||w).join(' ');
+// Street-type words, for addresses that run the suburb straight on: "27 Banyan Avenue Norwest".
+const _PR_STREET_RE=/\b(?:street|st|road|rd|avenue|ave|drive|dr|parade|pde|place|pl|crescent|cres|close|cl|lane|ln|way|highway|hwy|boulevarde?|blvd|court|ct|circuit|cct|terrace|tce|esplanade|parkway|square|grove|row|mews|promenade|circle|broadway|mall|loop|rise|chase|glade|link|quay|retreat|outlook|ridge|view|vista|gardens|heights|trail|walk|crest)\b(?=[\s,]+([A-Za-z]+))/gi;
+// Types that can follow a name word ("Parkway Avenue"). Lane is left out because of Lane Cove.
+const _PR_STREET_FULL=/^(street|road|avenue|drive|parade|place|crescent|close|way|highway|boulevarde?|court|circuit|terrace|esplanade|parkway|square|grove|row|mews|promenade|circle|mall|loop|rise|chase|glade|link|quay|retreat|outlook|ridge|view|vista|gardens|heights|trail|walk|crest)$/i;
+const _PR_STREET_ABBR=/^(st|rd|ave|dr|pde|pl|cres|cl|ln|hwy|blvd|ct|cct|tce)$/i;
+// Planning Portal addresses come in several shapes: "136-148 NEW SOUTH HEAD ROAD, EDGECLIFF, NSW, 2027",
+// "91 Pozieres Avenue, Umina Beach NSW 2257", "LOT 747, 23 NAKURU STREET SILVERDALE NSW 2752". Split into street, suburb and postcode.
+function _prAddrParts(r){
+  let full=String(r.address||'').replace(/\s+/g,' ').replace(/[\s,]+$/,'').replace(/\s*[-–(]\s*lot\s+[\w/]+\)?$/i,'').trim(),sub=String(r.suburb||'').trim(),pc=String(r.postcode||'').trim(),m;
+  if((m=full.match(/^(.*?)[\s,]+N\.?S\.?W\.?(?:[\s,]+(\d{1,4}))?$/i))){full=m[1];if(m[2]&&m[2].length===4&&!pc)pc=m[2];}
+  else if((m=full.match(/^(.*?),\s*(2\d{3})$/))){full=m[1];if(!pc)pc=m[2];}
+  else if((m=full.match(/^(.*\b([A-Za-z]+))\s+(2\d{3})$/))&&!/^(dp|sp|lot|sec|section|level|unit|shop|no)$/i.test(m[2])){full=m[1];if(!pc)pc=m[3];}
+  full=full.replace(/[\s,]+$/,'');
+  let street=full,suburb=sub;
+  if(sub){
+    const U=full.toUpperCase(),S=sub.toUpperCase(),i=U.lastIndexOf(S);
+    if(U===S)street='';
+    else if(i>0&&/[\s,]/.test(U.charAt(i-1))&&!U.slice(i+S.length).replace(/[\s,]/g,''))street=full.slice(0,i);
+  }else{
+    const parts=full.split(',').map(s=>s.trim()).filter(Boolean),last=parts[parts.length-1]||'';
+    if(parts.length>1&&!/\d/.test(last)){suburb=last;street=parts.slice(0,-1).join(', ');}
+    else{
+      // The suburb starts after the first street-type word that isn't followed by another one ("Parkway Avenue", "Grove Street").
+      // A short form straight after the house number is a name, not a type: "12 St Johns Road".
+      _PR_STREET_RE.lastIndex=0;let x,end=-1;
+      while((x=_PR_STREET_RE.exec(full))){
+        const before=full.slice(0,x.index).trim().split(/[\s,]+/).pop()||'';
+        if(_PR_STREET_FULL.test(x[1]))continue;
+        if(_PR_STREET_ABBR.test(x[0])&&(!before||/\d/.test(before)))continue;
+        end=x.index+x[0].length;break;
+      }
+      if(end>0){street=full.slice(0,end);suburb=full.slice(end).replace(/^[\s,]+/,'');}
+    }
+  }
+  return{street:_prTitle(street.replace(/[\s,]+$/,'').trim()),suburb:_prTitle(suburb),postcode:pc};
+}
+const _prAddrName=(r,fallback)=>{const p=_prAddrParts(r);return[p.street,p.suburb].filter(Boolean).join(', ')||fallback||'';};
+// One key per site however the address is written, so staged certificates and the matching DA land on the same job.
+const _prSiteOf=r=>{const p=_prAddrParts(r);return'site:'+_prSiteKey([p.street,p.suburb].filter(Boolean).join(' ')||r.address);};
+const _prWhen=iso=>{const t=new Date(iso);return isNaN(t)?'':t.toLocaleString('en-AU',{day:'numeric',month:'short',hour:'numeric',minute:'2-digit'});};
+const _PR_GENERIC=/^(erection of a new structure|alterations or additions|demolition|change of use|subdivision of land|signage|advertising)/i;
+const _prDevSummary=x=>{const t=(x.types||[]).filter(Boolean),best=t.filter(s=>!_PR_GENERIC.test(s));return _prCap(best[0]||t[0]||'');};
+const _prJobDesc=o=>_prCap(o.use)||_prDevSummary(o);
 const _prAiBtn=(label,cls='btn-outline btn-sm')=>`<button class="btn ${cls} pr-ai pr-off" disabled title="Connects once AI search is set up">${CLAUDE_ICON_SVG}${label}</button>`;
 const _prStat=(ic,bg,col,v,l,s)=>`<div class="pr-stat"><div class="pr-stat-ic" style="background:${bg};color:${col}">${icon(ic)}</div><div><div class="pr-stat-v"${col==='var(--red)'?' style="color:var(--red)"':''}>${v}</div><div class="pr-stat-l">${l}</div><div class="pr-stat-s">${s}</div></div></div>`;
 const _PR_LOGO_COLS=['#2563EB','#7C3AED','#0891B2','#059669','#D97706','#DB2777'];
@@ -11990,7 +12057,11 @@ function _prCoContacts(d,c){
   return DB.getContacts().filter(ct=>ks.has(_prNorm(ct.company_name))).map(ct=>{const m=d.contact_meta[ct.id]||{};
     return{...ct,role:m.role||((ct.notes||'').match(/^Role:\s*(.+)$/m)||[])[1]||'',label:m.label||'verified',source:m.source||'In your Contacts'};});
 }
-function _prFindCo(cos,name){const k=_prNorm(name);return k?cos.find(c=>_prKeys(c).includes(k))||null:null;}
+function _prFindCo(cos,name){
+  const k=_prNorm(name);if(!k)return null;
+  const b=_prBKey(name);
+  return cos.find(c=>_prKeys(c).includes(k))||(b?cos.find(c=>[c.name,...(c.aliases||[])].some(x=>_prBKey(x)===b)):null)||null;
+}
 const _prContactRow=c=>`<div class="pr-contact"><div style="min-width:0"><div class="pr-sub">${esc(c.role||'Role not set')}${c.company?' · '+esc(c.company):''}</div><div class="pr-cname">${esc(c.contact_person||'—')}</div><div class="pr-cdet">${[c.email,c.phone].filter(Boolean).map(esc).join(' · ')||'No email or phone'}</div></div><div style="text-align:right;flex-shrink:0">${_prLbl(c.label)}<div class="pr-sub" style="margin-top:3px;max-width:200px">${esc(c.source)}</div></div></div>`;
 // Invitations to tender in the last 12 months from companies with activity logged before the invitation.
 function _prItt12(d,cos){
@@ -12003,42 +12074,182 @@ function _prItt12(d,cos){
   return n;
 }
 
+/* ---------- NSW Planning Portal feed: construction certificates (name the builder) and development applications ---------- */
+async function _prFeedFetch(body){
+  const{data:{session}}=await _sb.auth.getSession();
+  if(!session)throw new Error('Please sign in again to check the Planning Portal.');
+  let res;
+  try{res=await fetch(_SB_URL+'/functions/v1/prospect-feeds',{method:'POST',headers:{'Content-Type':'application/json','Authorization':'Bearer '+session.access_token,'apikey':_SB_KEY},body:JSON.stringify(body)});}
+  catch(e){throw new Error('Couldn’t reach the prospect-feeds function. Check it’s been added in Supabase and that you’re online.');}
+  let j=null;try{j=await res.json();}catch(e){}
+  if(res.status===404)throw new Error('The prospect-feeds function isn’t set up in Supabase yet.');
+  if(!res.ok||!j||j.ok===false)throw new Error(j?.error||j?.message||j?.msg||`The Planning Portal check failed (${res.status}).`);
+  return j;
+}
+const _prFeedSrc=(r,src)=>({url:PR_FEED_SRC[src],title:`NSW Planning Portal · ${src==='cc'?'construction certificate':'development application'} ${r.id}${r.council_ref?' ('+r.council_ref+')':''}`});
+// One opportunity per site, built only from what the Planning Portal record says.
+function _prFeedOpp(r,src,t,now){
+  const p=_prAddrParts(r),b=_prTidyCo(r.builder),place=[p.street,p.suburb].filter(Boolean).join(', ');
+  return{id:uid(),src,feed_key:_prSiteOf(r),feed_ids:[r.id],name:place||r.id,
+    location:(place||r.address||'')+(p.postcode?` NSW ${p.postcode}`:''),lat:r.lat,lng:r.lng,suburb:p.suburb,
+    client:'',hc:b,builder_legal:r.builder||'',
+    stage:src==='cc'?(b?'Awarded to head contractor':'Approved'):(/determined/i.test(r.status||'')?'Approved':'Planning'),
+    value:_prMoney(r.cost)+' project (applicant’s estimate)',cost:+r.cost||0,packages:[],fit:'',priority:'Medium',why:'',
+    next:src==='cc'?(b?`Call ${b} and ask to be added to their tender list for the civil works.`:'Find out who the builder is, then ask to be added to their tender list for the civil works.')
+      :'Watch for the construction certificate. Prospect adds the builder when it’s lodged.',
+    sources:[_prFeedSrc(r,src)],label:'verified',checked_at:t,status:'new',created_at:now,
+    lodged:r.lodged,pp_status:r.status||'',council:r.council||'',council_ref:r.council_ref||'',use:r.use||'',types:r.types||[],storeys:r.storeys??null,units:r.units??null,dwellings:r.dwellings??null};
+}
+function _prMergeFeeds(d,res){
+  const t=today(),now=new Date().toISOString(),seen=d.feeds.seen,byKey={},n={added:0,updated:0,coming:0};
+  d.opportunities.forEach(o=>{if(o.feed_key)byKey[o.feed_key]=o;});
+  // Construction certificates, grouped by site: big jobs are certified in stages and repeat.
+  const sites={};
+  (res.cc||[]).forEach(r=>{const k=_prSiteOf(r);if(k!=='site:')(sites[k]=sites[k]||[]).push(r);});
+  const fresh=[];
+  Object.entries(sites).forEach(([k,rs])=>{
+    rs.sort((a,b)=>String(b.lodged||'').localeCompare(String(a.lodged||'')));
+    const r={...rs[0],cost:Math.max(...rs.map(x=>+x.cost||0)),builder:(rs.find(x=>x.builder)||{}).builder||''},ids=[...new Set(rs.map(x=>x.id))];
+    const o=byKey[k];
+    if(o){
+      const had=new Set(o.feed_ids||[]),add=ids.filter(i=>!had.has(i));
+      if(String(r.lodged||'')>=String(o.lodged||'')&&r.status)o.pp_status=r.status;
+      if(!add.length)return;
+      o.feed_ids=[...(o.feed_ids||[]),...add];o.sources=o.sources||[];
+      if(String(r.lodged||'')>=String(o.lodged||''))o.lodged=r.lodged;
+      if(r.cost>(+o.cost||0))o.cost=r.cost;
+      const b=_prTidyCo(r.builder),stage=b?'Awarded to head contractor':'Approved';
+      if(b&&!o.hc){o.hc=b;o.builder_legal=r.builder;}
+      if(PR_OPP_STAGES.indexOf(o.stage)<PR_OPP_STAGES.indexOf(stage))o.stage=stage;
+      if(!o.use&&r.use)o.use=r.use;
+      o.sources.push(_prFeedSrc({id:add.join(', ')},'cc'));
+      o.update_note=`Construction certificate lodged ${fmtDate(r.lodged)}${b?' · builder: '+b:''}`;
+      o.checked_at=t;n.updated++;return;
+    }
+    if(seen[k])return; // removed before, so don't bring it back
+    seen[k]=t;
+    const x=_prFeedOpp({...r,id:ids.join(', ')},'cc',t,now);x.feed_ids=ids;
+    // A development application already listed for the same site joins this job.
+    const da=d.coming.find(c=>_prSiteOf(c)===k);
+    if(da){x.feed_ids.push(da.id);x.sources.push(_prFeedSrc(da,'da'));d.coming=d.coming.filter(c=>c!==da);}
+    byKey[k]=x;fresh.push(x);
+  });
+  fresh.sort((a,b)=>b.cost-a.cost);
+  d.opportunities.unshift(...fresh);n.added=fresh.length;
+  // Development applications go to "Coming up" until someone tracks one.
+  const have=new Map(d.coming.map(c=>[c.id,c]));
+  (res.da||[]).forEach(r=>{
+    const c=have.get(r.id);if(c){if(r.status)c.status=r.status;return;}
+    if(seen['da:'+r.id]||byKey[_prSiteOf(r)])return;
+    const x={...r,seen_at:t};seen['da:'+r.id]=t;d.coming.push(x);have.set(r.id,x);n.coming++;
+  });
+  _prPruneFeeds(d);
+  return n;
+}
+// Untouched feed jobs drop off about four months after lodgement; saved, rated or followed-up ones stay.
+function _prPruneFeeds(d){
+  const ago=n=>_localISO(new Date(Date.now()-n*864e5)),open=new Set(d.followups.filter(f=>!f.done_at).map(f=>f.opp_id));
+  d.opportunities=d.opportunities.filter(o=>!o.src||o.status==='saved'||o.fit||open.has(o.id)||String(o.lodged||o.created_at||'').slice(0,10)>=ago(120));
+  d.coming=d.coming.filter(c=>String(c.lodged||c.seen_at||'')>=ago(180));
+  const forget=ago(240);Object.keys(d.feeds.seen).forEach(k=>{if(String(d.feeds.seen[k])<forget)delete d.feeds.seen[k];});
+}
+const _prFeedBtnHTML=()=>_prFeedBusy?'<span class="pr-spin"></span> Checking…':`${icon('refresh')} Find opportunities`;
+function _prFeedBtnUpdate(){const b=document.getElementById('pr-feed-btn');if(b){b.disabled=_prFeedBusy;b.innerHTML=_prFeedBtnHTML();}}
+function _prNavBadge(){
+  const a=document.querySelector('.nav-item[href="#prospect"]');if(!a)return;
+  const n=_prGet().opportunities.filter(o=>o.status==='new').length;let b=a.querySelector('.nav-badge');
+  if(!n){if(b)b.remove();return;}
+  if(!b){b=document.createElement('span');b.className='nav-badge';b.style.background='var(--blue)';a.appendChild(b);}
+  b.textContent=n;b.title=`${n} new opportunit${n!==1?'ies':'y'} to review`;
+}
+window._prRunFeeds=async(opts={})=>{
+  if(_prFeedBusy)return;
+  const d=_prGet(),p=d.profile,a=p.auto,to=today(),back=n=>{const x=new Date();x.setDate(x.getDate()-n);return _localISO(x);};
+  // The first check looks back 30 days; later ones overlap the last by 14 days to catch late records. Never more than 45 days.
+  let from=back(30);
+  if(d.feeds.last_to){const x=new Date(d.feeds.last_to+'T00:00:00');x.setDate(x.getDate()-14);from=_localISO(x);}
+  if(from<back(45))from=back(45);if(from>to)from=to;
+  _prFeedBusy=true;_prFeedErr=null;_prFeedBtnUpdate();
+  try{
+    const res=await _prFeedFetch({from,to,lat:_OFFICE.lat,lng:_OFFICE.lng,radius_km:p.radius_km||100,cc_min:+a.cc_min||0,da_min:+a.da_min||0});
+    const d2=_prGet(),n=_prMergeFeeds(d2,res);
+    d2.feeds.last_run=new Date().toISOString();d2.feeds.last_to=to;d2.feeds.last_counts={...n,errors:res.errors||[]};
+    _prSave(d2);
+    const parts=[];
+    if(n.added)parts.push(`${n.added} new job${n.added!==1?'s':''} with a construction certificate`);
+    if(n.coming)parts.push(`${n.coming} upcoming development application${n.coming!==1?'s':''}`);
+    if(n.updated)parts.push(`${n.updated} job${n.updated!==1?'s':''} updated`);
+    const miss=(res.errors||[]).length?' One Planning Portal feed didn’t respond. Try again later.':'';
+    const said=parts.length>1?parts.slice(0,-1).join(', ')+' and '+parts[parts.length-1]:parts[0];
+    if(parts.length)toast('Prospect found '+said+'.'+miss,miss?'warning':'success');
+    else if(!opts.silent)toast('No new jobs since the last check.'+miss,miss?'warning':'success');
+  }catch(e){
+    _prFeedErr=e.message;if(!opts.silent)toast(e.message,'error');
+  }finally{
+    _prFeedBusy=false;
+    // Don't redraw the page under someone typing in it (the search box, say): just update the button and the badge.
+    const a=document.activeElement,typing=a&&/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)&&!!a.closest('.main');
+    if(getRoute().page==='prospect'&&!typing)renderProspect();else{_prFeedBtnUpdate();_prNavBadge();}
+  }
+};
+// Most recent scheduled day and time at or before now.
+function _prLastSlot(a){
+  const want=['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'].indexOf(a.day);if(want<0)return null;
+  const[h,m]=String(a.time||'06:00').split(':').map(Number),s=new Date();
+  s.setHours(h||0,m||0,0,0);s.setDate(s.getDate()-((s.getDay()-want+7)%7));
+  if(s>new Date())s.setDate(s.getDate()-7);
+  return s;
+}
+// The weekly check runs the first time the app is opened after the scheduled day and time.
+function _prAutoCheck(){
+  if(_prFeedTried||_prFeedBusy||!_c.userId)return;
+  const d=_prGet(),a=d.profile.auto;if(!a.enabled)return;
+  const slot=_prLastSlot(a),last=d.feeds.last_run?new Date(d.feeds.last_run):null;
+  if(last&&slot&&last>=slot)return;
+  _prFeedTried=true;_prRunFeeds({silent:true});
+}
+
 /* ---------- page ---------- */
 function renderProspect(){
   if(_prMap){try{_prMap.remove();}catch(e){}_prMap=null;_prCircle=null;_prTiles=null;_prPins={};}
   const d=_prGet(),cos=_prCompanies(d),auto=d.profile.auto;
   const tabChanged=_prView!==_prLastView;_prLastView=_prView;
+  // Keep the list where it was when a row is picked (the list scrolls on its own on narrow screens).
+  const keep=tabChanged?{}:Object.fromEntries(['pr-opp-list','pr-co-list'].map(id=>[id,document.getElementById(id)?.scrollTop||0]));
   const body=_prView==='opps'?_prOppsView(d,cos):_prView==='cos'?_prCosView(d,cos):_prView==='assistant'?_prAssistantView():_prOverview(d,cos);
   renderShell(`
   <div class="page-header" style="margin-bottom:16px"><div>
       <div class="page-title">Prospect</div>
       <div class="page-sub">Find work before it reaches tender, and turn relationships into invitations.</div>
-      <div class="pr-sub" style="margin-top:6px;display:flex;gap:6px;align-items:center">${icon('calendar')} ${auto.enabled?`Automatic search every ${esc(auto.day)} at ${_prTime(auto.time)} · starts once AI search is connected`:'Automatic search is off'}</div>
+      <div class="pr-sub" style="margin-top:6px;display:flex;gap:6px;align-items:center;flex-wrap:wrap" title="Runs the first time the app is opened after this time. It reads the NSW Planning Portal’s public data, so it’s free.">${icon('calendar')} ${auto.enabled?`Weekly Planning Portal check · ${esc(auto.day)}s from ${_prTime(auto.time)}`:'Weekly Planning Portal check is off'} · ${d.feeds.last_run?'last checked '+esc(_prWhen(d.feeds.last_run)):'not checked yet'}</div>
+      ${_prFeedErr?`<div class="pr-sub" style="margin-top:4px;color:var(--amber);display:flex;gap:6px;align-items:center">${icon('alert')} ${esc(_prFeedErr)}</div>`:''}
       ${_prCloud===false?'<div class="pr-sub" style="margin-top:4px;color:var(--amber)">Saved on this device only — run the Prospect SQL in Supabase to share it across devices.</div>':''}
     </div>
-    <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><button class="btn btn-outline" onclick="_prOpenProfile()">Company profile</button>${_prAiBtn('Find opportunities','btn-outline')}<button class="btn btn-blue" onclick="_prOppForm()">${icon('plus')} Add opportunity</button></div></div>
+    <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><button class="btn btn-outline" onclick="_prOpenProfile()">Company profile</button><button class="btn btn-outline" id="pr-feed-btn" onclick="_prRunFeeds()"${_prFeedBusy?' disabled':''} title="Check the NSW Planning Portal for new construction certificates and development applications near you">${_prFeedBtnHTML()}</button><button class="btn btn-blue" onclick="_prOppForm()">${icon('plus')} Add opportunity</button></div></div>
   <div class="proj-tabs" style="margin-bottom:18px">${[['overview','Overview'],['opps','Opportunities'],['cos','Companies'],['assistant','Assistant']].map(([k,l])=>`<button class="proj-tab${_prView===k?' active':''}" onclick="_prGo('${k}')">${l}</button>`).join('')}</div>
   <div class="${tabChanged?'pr-view':''}">${body}</div>`,'prospect');
+  Object.entries(keep).forEach(([id,top])=>{const el=document.getElementById(id);if(el&&top)el.scrollTop=top;});
   if(_prView==='overview')_prInitMap(d);
 }
 window._prGo=(v,id)=>{
   if(v==='opps'&&id){_prOppSel=id;_prOppStatus='active';_prInside=false;_prOppQ='';}
-  if(v==='cos'&&id){_prCoSel=id;_prCoStage=null;_prCoQ='';}
+  if(v==='cos'&&id){_prCoSel=id;_prCoStage=null;_prCoQ='';_prCoMode='list';}
   _prView=v;renderProspect();window.scrollTo(0,0);
 };
 
 /* ---------- Overview ---------- */
 function _prBest(d){
   const r=d.profile.radius_km||100,all=d.opportunities.filter(o=>o.status!=='dismissed'),located=all.filter(o=>_prKm(o)!=null);
-  const inside=located.filter(o=>_prKm(o)<=r).sort((a,b)=>(a.fit?PR_FITS.indexOf(a.fit):4)-(b.fit?PR_FITS.indexOf(b.fit):4));
+  // Rated ones first, then the closest.
+  const inside=located.filter(o=>_prKm(o)<=r).sort((a,b)=>((a.fit?PR_FITS.indexOf(a.fit):4)-(b.fit?PR_FITS.indexOf(b.fit):4))||(_prKm(a)-_prKm(b)));
   const noLoc=all.length-located.length;
   const rows=!all.length
-    ?`<div class="pr-empty">No opportunities yet.<div style="margin-top:12px"><button class="btn btn-blue btn-sm" onclick="_prOppForm()">${icon('plus')} Add opportunity</button></div></div>`
+    ?`<div class="pr-empty">No opportunities yet.<br>Find opportunities checks the NSW Planning Portal for jobs near you.<div style="margin-top:12px;display:flex;gap:8px;justify-content:center;flex-wrap:wrap"><button class="btn btn-blue btn-sm" onclick="_prRunFeeds()">${icon('refresh')} Find opportunities</button><button class="btn btn-outline btn-sm" onclick="_prOppForm()">${icon('plus')} Add opportunity</button></div></div>`
     :!inside.length?'<div class="pr-empty">None inside this radius.</div>'
     :inside.slice(0,6).map(o=>`<div class="pr-li" onclick="_prGo('opps','${o.id}')">
         <div style="min-width:0"><div class="pr-li-name"><span class="pr-dot" style="background:${PR_FIT_COL[o.fit]||'#64748B'}"></span><span class="pr-ellipsis">${esc(o.name)}</span></div>
-        <div class="pr-li-sub" style="margin-left:17px">${esc([_prShortLoc(o.location),_prKm(o)+' km',o.stage].filter(Boolean).join(' · '))}</div></div>
-        <div class="pr-li-r">${o.fit?`<span style="color:${PR_FIT_COL[o.fit]};font-weight:600">${o.fit}</span>`:'<span class="pr-sub">Fit not set</span>'}</div></div>`).join('');
+        <div class="pr-li-sub" style="margin-left:17px">${esc((o.src?[o.hc||'Builder not named yet',_prKm(o)+' km']:[_prShortLoc(o.location),_prKm(o)+' km',o.stage]).filter(Boolean).join(' · '))}</div></div>
+        <div class="pr-li-r">${o.fit?`<span style="color:${PR_FIT_COL[o.fit]};font-weight:600">${o.fit}</span>`:o.cost?`<span class="pr-val">${_prMoney(o.cost)}</span>`:'<span class="pr-sub">Fit not set</span>'}</div></div>`).join('');
   return{rows,count:`${inside.length} inside · ${located.length-inside.length} outside${noLoc?` · ${noLoc} without a location`:''}`};
 }
 function _prFuRow(d,f,inCompany){
@@ -12056,7 +12267,7 @@ function _prOverview(d,cos){
   const dormant=cos.filter(c=>c.dormant).sort((a,b2)=>b2.months-a.months).slice(0,5);
   return`
   <div class="pr-stats">
-    ${_prStat('target','var(--blue-d)','var(--blue)',opps.length,'Open opportunities',opps.length?`${opps.filter(o=>o.fit==='Strong').length} strong fit · ${opps.filter(o=>o.status==='saved').length} saved`:'Add one to get started')}
+    ${_prStat('target','var(--blue-d)','var(--blue)',opps.length,'Open opportunities',opps.length?[['new','new'],['saved','saved']].map(([s,l])=>{const k=opps.filter(o=>o.status===s).length;return k?k+' '+l:'';}).concat(opps.some(o=>o.fit==='Strong')?[opps.filter(o=>o.fit==='Strong').length+' strong fit']:[]).filter(Boolean).join(' · ')||'None to review':'Press Find opportunities to start')}
     ${_prStat('calcheck',due?'var(--red-d)':'var(--green-d)',due?'var(--red)':'var(--green)',due,'Follow-ups due',week?`${week} more this week`:'Nothing else this week')}
     ${_prStat('send','var(--green-d)','var(--green)',_prItt12(d,cos),'Invitations to tender','From companies you’ve worked on · 12 months')}
   </div>
@@ -12101,12 +12312,13 @@ function _prInitMap(d){
   _prPins={};
   d.opportunities.filter(o=>o.status!=='dismissed'&&o.lat!=null&&o.lng!=null).forEach(o=>{
     const m=L.circleMarker([o.lat,o.lng],{radius:8,color:'#0B1220',weight:2,fillColor:PR_FIT_COL[o.fit]||'#64748B',fillOpacity:.95}).addTo(_prMap);
-    m.bindTooltip(`<b>${esc(o.name)}</b><br>${o.fit?o.fit+' fit · ':''}${_prKm(o)} km from office`,{direction:'top',offset:[0,-6]});
+    m.bindTooltip(`<b>${esc(o.name)}</b><br>${o.hc?esc(o.hc)+'<br>':''}${o.fit?o.fit+' fit · ':''}${o.cost?_prMoney(o.cost)+' · ':''}${_prKm(o)} km from office`,{direction:'top',offset:[0,-6]});
     m.on('click',()=>_prGo('opps',o.id));
     _prPins[o.id]={m,o};
   });
   _prRestyle(d);
-  _prMap.fitBounds(_prRadiusBounds(r),{padding:[14,14]});
+  // No zoom animation here: a re-render straight after (say, when the Planning Portal check finishes) would remove the map mid-animation.
+  _prMap.fitBounds(_prRadiusBounds(r),{padding:[14,14],animate:false});
 }
 function _prRestyle(d){
   const r=d.profile.radius_km||100;
@@ -12123,30 +12335,93 @@ function _prOppFiltered(d){
   const r=d.profile.radius_km||100,q=_prOppQ.trim().toLowerCase();
   return d.opportunities.filter(o=>(_prOppStatus==='active'?o.status!=='dismissed':o.status===_prOppStatus)
     &&(!_prInside||(_prKm(o)!=null&&_prKm(o)<=r))
-    &&(!q||[o.name,o.client,o.hc,o.location].some(x=>String(x||'').toLowerCase().includes(q))));
+    &&(!q||[o.name,o.client,o.hc,o.location,o.use,o.council,...(o.feed_ids||[])].some(x=>String(x||'').toLowerCase().includes(q))));
 }
 function _prOppListHTML(d,list){
-  if(!d.opportunities.length)return`<div class="pr-empty">No opportunities yet.<br>Add projects you hear about. Once AI search is connected, it will add new ones every week.<div style="margin-top:12px"><button class="btn btn-blue btn-sm" onclick="_prOppForm()">${icon('plus')} Add opportunity</button></div></div>`;
+  if(!d.opportunities.length)return`<div class="pr-empty">No opportunities yet.<br>Find opportunities checks the NSW Planning Portal for jobs near you. You can also add projects you hear about.<div style="margin-top:12px;display:flex;gap:8px;justify-content:center;flex-wrap:wrap"><button class="btn btn-blue btn-sm" onclick="_prRunFeeds()">${icon('refresh')} Find opportunities</button><button class="btn btn-outline btn-sm" onclick="_prOppForm()">${icon('plus')} Add opportunity</button></div></div>`;
   if(!list.length)return'<div class="pr-empty">Nothing matches these filters.</div>';
-  return list.map(o=>{const km=_prKm(o);return`<div class="pr-li ${o.id===_prOppSel?'sel':''}" onclick="_prOppSel='${o.id}';renderProspect()">
+  return list.map(o=>{const km=_prKm(o),sub=o.src?[o.hc||'Builder not named yet',o.suburb,km!=null?km+' km':'']:[o.client,_prShortLoc(o.location),km!=null?km+' km':''];
+    return`<div class="pr-li ${o.id===_prOppSel?'sel':''}" onclick="_prOppSel='${o.id}';renderProspect()">
     <div style="min-width:0"><div class="pr-li-name">${_prMark(o.label)}<span class="pr-ellipsis">${esc(o.name)}</span>${o.status==='new'?'<span class="pr-new">New</span>':''}</div>
-    <div class="pr-li-sub" style="margin-left:26px">${esc([o.client,_prShortLoc(o.location),km!=null?km+' km':''].filter(Boolean).join(' · '))||'No details yet'}</div></div>
-    <div class="pr-li-r">${_prFitPill(o.fit)}<div class="pr-sub" style="margin-top:4px">${esc(o.stage||'Stage not set')}</div></div></div>`;}).join('');
+    <div class="pr-li-sub" style="margin-left:26px">${esc(sub.filter(Boolean).join(' · '))||'No details yet'}</div></div>
+    <div class="pr-li-r">${!o.fit&&o.cost?`<div class="pr-val">${_prMoney(o.cost)}</div>`:_prFitPill(o.fit)}<div class="pr-sub" style="margin-top:4px">${esc(o.stage||'Stage not set')}</div></div></div>`;}).join('');
 }
-window._prRefreshOppList=()=>{const d=_prGet(),el=document.getElementById('pr-opp-list');if(el)el.innerHTML=_prOppListHTML(d,_prOppFiltered(d));};
+window._prRefreshOppList=()=>{const d=_prGet(),el=document.getElementById('pr-opp-list');if(el)el.innerHTML=_prOppStatus==='coming'?_prComingListHTML(d,_prComingFiltered(d)):_prOppListHTML(d,_prOppFiltered(d));};
 function _prOppsView(d,cos){
-  const r=d.profile.radius_km||100,n=s=>d.opportunities.filter(o=>s==='active'?o.status!=='dismissed':o.status===s).length,list=_prOppFiltered(d);
-  if(!list.some(o=>o.id===_prOppSel))_prOppSel=list[0]?.id||null;
+  const r=d.profile.radius_km||100,n=s=>s==='coming'?d.coming.length:d.opportunities.filter(o=>s==='active'?o.status!=='dismissed':o.status===s).length,coming=_prOppStatus==='coming';
+  let listHTML,detail;
+  if(coming){
+    const list=_prComingFiltered(d);if(!list.some(c=>c.id===_prComSel))_prComSel=list[0]?.id||null;
+    listHTML=_prComingListHTML(d,list);detail=_prComingDetail(d,d.coming.find(c=>c.id===_prComSel));
+  }else{
+    const list=_prOppFiltered(d);if(!list.some(o=>o.id===_prOppSel))_prOppSel=list[0]?.id||null;
+    listHTML=_prOppListHTML(d,list);detail=_prOppDetail(d,cos,d.opportunities.find(o=>o.id===_prOppSel));
+  }
   return`<div class="pr-filters">
-      <div class="pr-seg">${[['active','Active'],['new','New'],['saved','Saved'],['dismissed','Dismissed']].map(([k,l])=>`<button class="${_prOppStatus===k?'on':''}" onclick="_prOppStatus='${k}';renderProspect()">${l} <span style="opacity:.6">${n(k)}</span></button>`).join('')}</div>
-      <input class="form-input" placeholder="Search projects, clients, contractors" value="${esc(_prOppQ)}" oninput="_prOppQ=this.value;_prRefreshOppList()">
+      <div class="pr-seg">${[['active','Active'],['new','New'],['saved','Saved'],['dismissed','Dismissed'],['coming','Coming up']].map(([k,l])=>`<button class="${_prOppStatus===k?'on':''}" onclick="_prOppStatus='${k}';renderProspect()"${k==='coming'?' title="Development applications: work coming before a builder is appointed"':''}>${l} <span style="opacity:.6">${n(k)}</span></button>`).join('')}</div>
+      <input class="form-input" placeholder="${coming?'Search address, council or type':'Search projects, clients, contractors'}" value="${esc(_prOppQ)}" oninput="_prOppQ=this.value;_prRefreshOppList()">
       <label class="pr-toggle"><input type="checkbox" ${_prInside?'checked':''} onchange="_prInside=this.checked;renderProspect()"> Inside ${r} km only</label>
       <div class="pr-legend">${['verified','ai','lead'].map(k=>`<span>${_prMark(k)} ${PR_LBL[k][1].slice(2)}</span>`).join('')}</div>
     </div>
     <div class="pr-split">
-      <div class="card" style="padding:8px 18px" id="pr-opp-list">${_prOppListHTML(d,list)}</div>
-      <div>${_prOppDetail(d,cos,d.opportunities.find(o=>o.id===_prOppSel))}</div>
+      <div class="card" style="padding:8px 18px" id="pr-opp-list">${listHTML}</div>
+      <div>${detail}</div>
     </div>`;
+}
+/* ---------- Coming up: development applications (no builder yet) ---------- */
+function _prComingFiltered(d){
+  const r=d.profile.radius_km||100,q=_prOppQ.trim().toLowerCase();
+  return d.coming.filter(c=>(!_prInside||(_prKm(c)!=null&&_prKm(c)<=r))
+    &&(!q||[c.address,c.council,c.council_ref,c.id,...(c.types||[])].some(x=>String(x||'').toLowerCase().includes(q))))
+    .sort((a,b)=>(b.cost||0)-(a.cost||0));
+}
+const _prComingName=c=>_prAddrName(c,c.id);
+function _prComingListHTML(d,list){
+  if(!d.coming.length)return`<div class="pr-empty">No upcoming development applications yet.<br>Find opportunities adds DAs over ${_prMoney(d.profile.auto.da_min)} inside your radius. A DA comes before a builder is appointed.</div>`;
+  if(!list.length)return'<div class="pr-empty">Nothing matches these filters.</div>';
+  return list.map(c=>{const km=_prKm(c);return`<div class="pr-li ${c.id===_prComSel?'sel':''}" onclick="_prComSel='${esc(c.id)}';renderProspect()">
+    <div style="min-width:0"><div class="pr-li-name">${_prMark('verified')}<span class="pr-ellipsis">${esc(_prComingName(c))}</span></div>
+    <div class="pr-li-sub" style="margin-left:26px">${esc([_prDevSummary(c),km!=null?km+' km':''].filter(Boolean).join(' · '))}</div></div>
+    <div class="pr-li-r"><div class="pr-val">${_prMoney(c.cost)}</div><div class="pr-sub" style="margin-top:4px">${esc(c.status||'')}</div></div></div>`;}).join('');
+}
+function _prComingDetail(d,c){
+  if(!c)return`<div class="card"><div class="pr-empty">${d.coming.length?'Select a development application to see the details.':'Development applications show work months before a builder is appointed. Track one and Prospect adds the builder when the construction certificate is lodged.'}</div></div>`;
+  const km=_prKm(c),kv=(k,v)=>`<div class="k">${k}</div><div class="v">${v||'<span class="pr-sub">—</span>'}</div>`;
+  const pl=(v,w)=>v?`${v} ${w}${v!==1?'s':''}`:'';
+  const size=[pl(c.dwellings,'dwelling'),pl(c.storeys,'storey'),pl(c.lots,'lot')].filter(Boolean).join(' · ');
+  return`<div class="card pr-sticky pr-view">
+    <div style="display:flex;justify-content:space-between;gap:12px;align-items:flex-start">
+      <div style="min-width:0"><div class="pr-h">${esc(_prComingName(c))}</div><div class="pr-sub" style="margin-top:3px">${esc(c.council||'')}${km!=null?` · ${km} km from office`:''}</div></div>
+      <div style="text-align:right;flex-shrink:0">${_prLbl('verified')}<div class="pr-sub" style="margin-top:4px">From the Planning Portal ${fmtDate(c.seen_at)}</div></div>
+    </div>
+    <div class="pr-section">Development application</div>
+    <div class="pr-kv">${kv('Application',esc(c.id)+(c.council_ref?` · council ref ${esc(c.council_ref)}`:''))}${kv('Status',esc(c.status))}${kv('Lodged',c.lodged?fmtDate(c.lodged):'')}${kv('Value',c.cost?`${fmtAUD(c.cost)} <span class="pr-sub">applicant’s estimate</span>`:'')}${kv('Development',esc((c.types||[]).join(', ')))}${size?kv('Size',esc(size)):''}</div>
+    <div class="pr-section">What happens next</div>
+    <div class="pr-text">This is the planning approval stage, so a builder usually isn’t appointed yet. The open data doesn’t name the applicant. Track it and Prospect adds the builder when the construction certificate is lodged.</div>
+    <div class="pr-section">Source</div>
+    <div class="pr-src"><a href="${esc(PR_FEED_SRC.da)}" target="_blank" rel="noopener">${icon('link')} <span class="pr-ellipsis">NSW Planning Portal · development application ${esc(c.id)}</span></a><span class="pr-sub" style="white-space:nowrap">planningportal.nsw.gov.au</span></div>
+    <div class="pr-actions">
+      <button class="btn btn-blue btn-sm" onclick="_prComTrack('${esc(c.id)}')">${icon('star')} Track as opportunity</button>
+      <button class="btn btn-ghost btn-sm" style="color:var(--red);margin-left:auto" title="Hide this application. It won’t come back." onclick="_prComHide('${esc(c.id)}')">Hide</button>
+    </div>
+  </div>`;
+}
+window._prComTrack=id=>{
+  const d=_prGet(),c=d.coming.find(x=>x.id===id);if(!c)return;
+  const k=_prSiteOf(c);let o=d.opportunities.find(x=>x.feed_key===k);
+  if(!o){o=_prFeedOpp(c,'da',c.seen_at||today(),new Date().toISOString());o.status='saved';d.opportunities.unshift(o);}
+  d.feeds.seen[k]=today();d.coming=d.coming.filter(x=>x.id!==id);
+  _prSave(d);_prOppSel=o.id;_prOppStatus='active';_prOppQ='';
+  toast('Tracking it. Prospect adds the builder when the construction certificate is lodged.','success');renderProspect();
+};
+window._prComHide=id=>{const d=_prGet();d.coming=d.coming.filter(x=>x.id!==id);_prSave(d);_prComSel=null;toast('Hidden. It won’t come back.','success');renderProspect();};
+// Planning Portal facts on a job from the feed.
+function _prFeedFacts(o){
+  const kv=(k,v)=>`<div class="k">${k}</div><div class="v">${v||'<span class="pr-sub">—</span>'}</div>`,pl=(v,w)=>v?`${v} ${w}${v!==1?'s':''}`:'';
+  const size=[pl(o.storeys,'storey'),pl(o.units,'unit'),pl(o.dwellings,'dwelling')].filter(Boolean).join(' · ');
+  return`<div class="pr-section">From the Planning Portal</div>
+    ${o.update_note?`<div class="pr-note">${icon('alert')} ${esc(o.update_note)}</div>`:''}
+    <div class="pr-kv">${o.use?kv('Building use',esc(_prCap(o.use))):''}${o.types?.length?kv('Development',esc(o.types.join(', '))):''}${size?kv('Size',esc(size)):''}${kv('Declared value',o.cost?`${fmtAUD(o.cost)} <span class="pr-sub">applicant’s estimate</span>`:'')}${kv('Lodged',o.lodged?fmtDate(o.lodged)+(o.pp_status?' · '+esc(o.pp_status):''):'')}${kv('Council',esc(o.council))}${kv('Planning Portal no.',esc((o.feed_ids||[]).join(', ')))}${o.builder_legal&&o.builder_legal.toLowerCase()!==String(o.hc||'').toLowerCase()?kv('Builder’s legal name',esc(o.builder_legal)):''}</div>`;
 }
 function _prOppDetail(d,cos,o){
   if(!o)return`<div class="card"><div class="pr-empty">${d.opportunities.length?'Select an opportunity to see the details.':'Each opportunity shows its client, head contractor, stage, the packages that suit Astrea, why it fits, contacts, the next step and where it came from.'}</div></div>`;
@@ -12160,13 +12435,14 @@ function _prOppDetail(d,cos,o){
       <div style="text-align:right;flex-shrink:0">${_prLbl(o.label)}<div class="pr-sub" style="margin-top:4px">${o.checked_at?'Checked '+fmtDate(o.checked_at):'Not checked yet'}</div></div>
     </div>
     <div class="pr-section">Project</div>
-    <div class="pr-kv">${kv('Client',esc(o.client)+(co?` <a class="pr-link" onclick="_prGo('cos','${co.id}')">Open company</a>`:''))}${kv('Head contractor',esc(o.hc)+(hc&&hc!==co?` <a class="pr-link" onclick="_prGo('cos','${hc.id}')">Open company</a>`:''))}${kv('Stage',esc(o.stage))}${kv('Value',esc(o.value))}</div>
+    <div class="pr-kv">${kv('Client',esc(o.client)+(co?` <a class="pr-link" onclick="_prGo('cos','${co.id}')">Open company</a>`:''))}${kv('Head contractor',esc(o.hc)+(hc&&hc!==co?` <a class="pr-link" onclick="_prGo('cos','${hc.id}')">Open company</a>`:o.hc&&!hc&&o.src?` <a class="pr-link" onclick="_prAddBuilderFromOpp('${o.id}')">Add to Companies</a>`:''))}${kv('Stage',esc(o.stage))}${kv('Value',esc(o.value))}</div>
+    ${o.src?_prFeedFacts(o):''}
     <div class="pr-section">Packages for Astrea</div>
     ${o.packages?.length?`<div class="pr-chips">${o.packages.map(p=>`<span class="pr-chip">${esc(p)}</span>`).join('')}</div>`:'<div class="pr-sub">None listed.</div>'}
     <div class="pr-section">Why it fits</div>
     ${o.fit||o.why?`<div class="pr-why"><div>${_prFitPill(o.fit)}</div>${o.why?`<div class="pr-why-t">${esc(o.why)}</div>`:''}</div>`:'<div class="pr-sub">Not assessed yet.</div>'}
     <div class="pr-section">Contacts</div>
-    ${contacts.length?contacts.map(_prContactRow).join(''):`<div class="pr-sub">No contacts for ${esc(o.client||'this client')} yet. Add them on the company’s page. The app never guesses names or emails.</div>`}
+    ${contacts.length?contacts.map(_prContactRow).join(''):`<div class="pr-sub">No contacts for ${esc(o.client||o.hc||'this client')} yet. Add them on the company’s page. The app never guesses names or emails.</div>`}
     <div class="pr-section">Next action</div>
     <div class="pr-text">${o.next?esc(o.next):'<span class="pr-sub">Not set.</span>'}</div>
     ${fus.length?`<div class="pr-section">Follow-ups</div>${fus.map(f=>_prFuRow(d,f,true)).join('')}`:''}
@@ -12206,7 +12482,7 @@ window._prOppToProject=id=>{
   showNewProjectModal();
   setTimeout(()=>{
     const set=(i,v)=>{const e=document.getElementById(i);if(e&&v)e.value=v;};
-    set('np-name',o.name);set('np-client',o.client);set('np-loc',o.location);
+    set('np-name',o.name);set('np-client',o.client||o.hc);set('np-loc',o.location);
     set('np-notes','From Prospect'+(o.sources?.[0]?.url?': '+o.sources[0].url:''));
     if(o.lat!=null){_locPickerLat=o.lat;_locPickerLng=o.lng;_locUpdateCoords(o.lat,o.lng);}
   },150);
@@ -12277,27 +12553,89 @@ function _prCoFiltered(cos){
     .sort((a,b)=>(a.auto-b.auto)||String(b.lastProject||b.created_at||'').localeCompare(String(a.lastProject||a.created_at||'')));
 }
 function _prCoListHTML(cos){
-  const list=_prCoFiltered(cos);
+  const d=_prGet(),list=_prCoFiltered(cos),act=new Map(_prBuilders(d,cos).filter(b=>b.co).map(b=>[b.co.id,b]));
   if(!list.length)return`<div class="pr-empty">${cos.length?'No companies match.':'No companies yet. Clients from your Projects appear here automatically. Add the head contractors and developers you want to work with.'}</div>`;
-  return list.map(c=>`<div class="pr-li ${c.id===_prCoSel?'sel':''}" onclick="_prCoSel='${c.id}';renderProspect()">
-    <div style="display:flex;gap:12px;align-items:center;min-width:0">${_prLogo(c,34)}<div style="min-width:0"><div class="pr-li-name"><span class="pr-ellipsis">${esc(c.name)}</span>${c.dormant?'<span class="badge badge-amber">Dormant</span>':''}</div>
+  return list.map(c=>{const b=act.get(c.id);return`<div class="pr-li ${c.id===_prCoSel?'sel':''}" onclick="_prCoSel='${c.id}';renderProspect()">
+    <div style="display:flex;gap:12px;align-items:center;min-width:0">${_prLogo(c,34)}<div style="min-width:0"><div class="pr-li-name"><span class="pr-ellipsis">${esc(c.name)}</span>${c.dormant?'<span class="badge badge-amber">Dormant</span>':''}${b?`<span class="badge badge-blue" title="${b.jobs.length} job${b.jobs.length!==1?'s':''} inside your radius in the last 90 days">Active near you</span>`:''}</div>
     <div class="pr-li-sub">${esc(c.type||(c.projects.length?'Client':'Company'))}${c.projects.length?` · ${c.projects.length} tender${c.projects.length!==1?'s':''} · ${c.won} won`:''}</div></div></div>
-    <div class="pr-li-r">${_prStagePill(c.stage)}${c.auto?'<div class="pr-sub" style="margin-top:4px">From Projects</div>':''}</div></div>`).join('');
+    <div class="pr-li-r">${_prStagePill(c.stage)}${c.auto?'<div class="pr-sub" style="margin-top:4px">From Projects</div>':''}</div></div>`;}).join('');
 }
-window._prRefreshCoList=()=>{const el=document.getElementById('pr-co-list');if(el)el.innerHTML=_prCoListHTML(_prCompanies(_prGet()));};
+window._prRefreshCoList=()=>{const el=document.getElementById('pr-co-list');if(!el)return;const d=_prGet(),cos=_prCompanies(d);el.innerHTML=_prCoMode==='near'?_prBuilderListHTML(d,cos):_prCoListHTML(cos);};
+/* ---------- builders named on construction certificates inside the radius, last 90 days ---------- */
+function _prBuilders(d,cos){
+  const r=d.profile.radius_km||100,cut=_localISO(new Date(Date.now()-90*864e5)),by={};
+  d.opportunities.forEach(o=>{
+    if(!o.src||!o.hc||String(o.lodged||'')<cut)return;
+    const km=_prKm(o),k=_prBKey(o.hc);if(km==null||km>r||!k)return;
+    const b=by[k]||(by[k]={key:k,name:o.hc,jobs:[],total:0,near:Infinity,last:''});
+    b.jobs.push(o);b.total+=+o.cost||0;b.near=Math.min(b.near,km);if(String(o.lodged)>b.last)b.last=o.lodged;
+  });
+  return Object.values(by).map(b=>({...b,co:_prFindCo(cos,b.name)})).sort((a,b)=>b.total-a.total);
+}
+const _prBuilderId=b=>b.co?b.co.id:'b:'+b.key;
+const _prJobRow=o=>`<div class="pr-li" onclick="_prGo('opps','${o.id}')"><div style="min-width:0"><div class="pr-li-name"><span class="pr-ellipsis">${esc(o.name)}</span>${o.status==='new'?'<span class="pr-new">New</span>':''}</div>
+  <div class="pr-li-sub">${esc([_prJobDesc(o),_prKm(o)!=null?_prKm(o)+' km':'',o.lodged?'lodged '+fmtDate(o.lodged):''].filter(Boolean).join(' · '))}</div></div><div class="pr-li-r"><div class="pr-val">${_prMoney(o.cost)}</div></div></div>`;
+function _prBuilderListHTML(d,cos){
+  const all=_prBuilders(d,cos),q=_prBKey(_prCoQ),list=q?all.filter(b=>b.key.includes(q)||_prBKey(b.co?.name).includes(q)):all;
+  if(!all.length)return`<div class="pr-empty">No builders yet.<br>Find opportunities reads construction certificates from the NSW Planning Portal. Builders working inside your radius in the last 90 days appear here.</div>`;
+  if(!list.length)return'<div class="pr-empty">No builders match.</div>';
+  return list.map(b=>{const id=_prBuilderId(b),nm=b.co?.name||b.name;
+    const flag=b.co?(b.co.projects.length?'<span class="badge badge-green">Client</span>':'<span class="badge badge-blue">In your list</span>'):'';
+    return`<div class="pr-li ${id===_prCoSel?'sel':''}" onclick="_prCoSel='${id}';renderProspect()">
+    <div style="display:flex;gap:12px;align-items:center;min-width:0">${_prLogo(b.co||{name:nm},34)}<div style="min-width:0"><div class="pr-li-name"><span class="pr-ellipsis">${esc(nm)}</span>${flag}</div>
+    <div class="pr-li-sub">${b.jobs.length} job${b.jobs.length!==1?'s':''} · nearest ${Math.round(b.near)} km</div></div></div>
+    <div class="pr-li-r"><div class="pr-val">${_prMoney(b.total)}</div><div class="pr-sub" style="margin-top:4px">last ${fmtDate(b.last)}</div></div></div>`;}).join('');
+}
+function _prBuilderDetail(d,b){
+  const jobs=b.jobs.slice().sort((x,y)=>(y.cost||0)-(x.cost||0));
+  return`<div class="card pr-sticky pr-view">
+    <div style="display:flex;justify-content:space-between;gap:12px;align-items:flex-start">
+      <div style="display:flex;gap:14px;align-items:center;min-width:0">${_prLogo({name:b.name},46)}<div style="min-width:0"><div class="pr-h">${esc(b.name)}</div>
+        <div class="pr-sub" style="margin-top:3px">Builder · named on construction certificates</div></div></div>
+      <div style="flex-shrink:0">${_prLbl('verified')}</div>
+    </div>
+    <div class="pr-section">Active near you · last 90 days</div>
+    <div class="pr-sub" style="margin-bottom:4px">${jobs.length} job${jobs.length!==1?'s':''} · ${_prMoney(b.total)} in total · nearest ${Math.round(b.near)} km from the office</div>
+    ${jobs.map(_prJobRow).join('')}
+    <div class="pr-section">Not in your companies yet</div>
+    <div class="pr-text" style="color:var(--muted)">Add them to keep contacts, activity and follow-ups. The Planning Portal doesn’t list contacts, so add the people you deal with yourself.</div>
+    <div class="pr-section">Source</div>
+    <div class="pr-src"><a href="${esc(PR_FEED_SRC.cc)}" target="_blank" rel="noopener">${icon('link')} <span class="pr-ellipsis">NSW Planning Portal · construction certificates</span></a><span class="pr-sub" style="white-space:nowrap">planningportal.nsw.gov.au</span></div>
+    <div class="pr-actions"><button class="btn btn-blue btn-sm" onclick="_prAddBuilderKey('${b.key}')">${icon('plus')} Add to Companies</button></div>
+  </div>`;
+}
+// Adds a builder as a company (or opens it if it's already there).
+window._prAddBuilder=(name,legal)=>{
+  const d=_prGet(),ex=_prFindCo(_prCompanies(d),name);
+  if(ex){_prGo('cos',ex.id);return;}
+  const nm=_prTidyCo(name),c={id:uid(),name:nm,aliases:legal&&_prNorm(legal)!==_prNorm(nm)?[legal]:[],type:'Head contractor',website:'',stage:0,rel:'',notes:'',created_at:new Date().toISOString()};
+  d.companies.push(c);_prSave(d);toast(`${nm} added to Companies.`,'success');_prGo('cos',c.id);
+};
+window._prAddBuilderKey=key=>{const d=_prGet(),b=_prBuilders(d,_prCompanies(d)).find(x=>x.key===key);if(b)_prAddBuilder(b.name,(b.jobs.find(o=>o.builder_legal)||{}).builder_legal);};
+window._prAddBuilderFromOpp=id=>{const o=_prGet().opportunities.find(x=>x.id===id);if(o&&o.hc)_prAddBuilder(o.hc,o.builder_legal);};
 function _prCosView(d,cos){
-  const list=_prCoFiltered(cos);if(!list.some(c=>c.id===_prCoSel))_prCoSel=list[0]?.id||null;
-  return`<div class="pr-stages">${PR_STAGES.map((s,i)=>`<button class="pr-stagechip ${_prCoStage===i?'on':''}" onclick="_prCoStage=${_prCoStage===i?'null':i};renderProspect()"><b>${cos.filter(c=>c.stage===i).length}</b> ${s}</button>`).join('')}
-      <input class="form-input" style="width:190px;margin-left:auto;padding:7px 11px;font-size:.8rem" placeholder="Search companies" value="${esc(_prCoQ)}" oninput="_prCoQ=this.value;_prRefreshCoList()">
+  const near=_prCoMode==='near',bs=_prBuilders(d,cos);let detail;
+  if(near){
+    if(!bs.some(b=>_prBuilderId(b)===_prCoSel))_prCoSel=bs[0]?_prBuilderId(bs[0]):null;
+    const b=bs.find(x=>_prBuilderId(x)===_prCoSel);
+    detail=!b?'<div class="card"><div class="pr-empty">Builders named on construction certificates inside your radius appear here once Find opportunities has run.</div></div>':b.co?_prCoDetail(d,b.co,cos):_prBuilderDetail(d,b);
+  }else{
+    const list=_prCoFiltered(cos);if(!list.some(c=>c.id===_prCoSel))_prCoSel=list[0]?.id||null;
+    detail=_prCoDetail(d,cos.find(c=>c.id===_prCoSel),cos);
+  }
+  return`<div class="pr-stages"><button class="pr-stagechip near ${near?'on':''}" onclick="_prCoMode=_prCoMode==='near'?'list':'near';_prCoSel=null;renderProspect()" title="Builders named on construction certificates inside your radius in the last 90 days"><b>${bs.length}</b> Active near you</button>
+      ${PR_STAGES.map((s,i)=>`<button class="pr-stagechip ${!near&&_prCoStage===i?'on':''}" onclick="_prCoMode='list';_prCoStage=${!near&&_prCoStage===i?'null':i};renderProspect()"><b>${cos.filter(c=>c.stage===i).length}</b> ${s}</button>`).join('')}
+      <input class="form-input" style="width:190px;margin-left:auto;padding:7px 11px;font-size:.8rem" placeholder="${near?'Search builders':'Search companies'}" value="${esc(_prCoQ)}" oninput="_prCoQ=this.value;_prRefreshCoList()">
       <button class="btn btn-blue btn-sm" onclick="_prCoForm()">${icon('plus')} Add company</button></div>
     <div class="pr-split">
-      <div class="card" style="padding:8px 18px" id="pr-co-list">${_prCoListHTML(cos)}</div>
-      <div>${_prCoDetail(d,cos.find(c=>c.id===_prCoSel))}</div>
+      <div class="card" style="padding:8px 18px" id="pr-co-list">${near?_prBuilderListHTML(d,cos):_prCoListHTML(cos)}</div>
+      <div>${detail}</div>
     </div>`;
 }
-function _prCoDetail(d,c){
+function _prCoDetail(d,c,cos){
   if(!c)return'<div class="card"><div class="pr-empty">Select a company to see its contacts, tender history and activity.</div></div>';
   const contacts=_prCoContacts(d,c),dom=_prDomain(c.website);
+  const near=_prBuilders(d,cos||_prCompanies(d)).find(b=>b.co&&b.co.id===c.id);
   const acts=d.activities.filter(a=>a.company_id===c.id).sort((a,b)=>String(b.date).localeCompare(String(a.date)));
   const fus=d.followups.filter(f=>f.company_id===c.id&&!f.done_at).sort((a,b)=>String(a.due).localeCompare(String(b.due)));
   return`<div class="card pr-sticky pr-view">
@@ -12311,6 +12649,7 @@ function _prCoDetail(d,c){
       <select class="form-input pr-mini" onchange="_prCoSetStage('${c.id}',this.value)">${PR_STAGES.map((s,i)=>`<option value="${i}"${i===c.stage?' selected':''}${i<c.derived?' disabled':''}>${s}</option>`).join('')}</select></div>
     <div class="pr-track">${PR_STAGES.map((s,i)=>`<div class="${i<c.stage?'done':i===c.stage?'on':''}" title="${s}"></div>`).join('')}</div>
     ${c.derived?`<div class="pr-sub" style="margin-top:6px">At least “${PR_STAGES[c.derived]}” because of your Projects.</div>`:''}
+    ${near?`<div class="pr-section">Active near you · last 90 days</div><div class="pr-sub" style="margin-bottom:4px">${near.jobs.length} job${near.jobs.length!==1?'s':''} · ${_prMoney(near.total)} · from construction certificates on the NSW Planning Portal</div>${near.jobs.slice().sort((x,y)=>(y.cost||0)-(x.cost||0)).map(_prJobRow).join('')}`:''}
     <div class="pr-section">Follow-ups</div>
     ${fus.length?fus.map(f=>_prFuRow(d,f,true)).join(''):'<div class="pr-sub">None set.</div>'}
     <div class="pr-section">Contacts</div>
@@ -12465,12 +12804,12 @@ window._prOpenProfile=()=>{
     <div class="pr-sub" style="margin-bottom:8px;line-height:1.5">What the AI will know about Astrea. It uses this to judge fit and write emails. Blue items come from your app.</div>
     ${sec('About Astrea',`<textarea class="form-input" id="pr-p-about" rows="3" placeholder="One paragraph on who Astrea is and what you do best.">${esc(p.about)}</textarea>`)}
     ${sec('Office &amp; service radius',`<div class="pr-kv"><div class="k">Office</div><div class="v">${esc(_OFFICE.addr)}</div></div><div class="form-group" style="margin:10px 0 0"><label class="form-label">Service radius (km)</label><input class="form-input" type="number" id="pr-p-radius" min="25" max="300" step="5" value="${p.radius_km}"></div>`,true)}
-    ${sec('Automatic search',`<label class="pr-check"><input type="checkbox" id="pr-p-auto" ${p.auto.enabled?'checked':''}> Search for new opportunities every week</label>
+    ${sec('Weekly Planning Portal check',`<label class="pr-check"><input type="checkbox" id="pr-p-auto" ${p.auto.enabled?'checked':''}> Check for new jobs every week</label>
       <div class="form-row" style="margin-top:10px"><div class="form-group"><label class="form-label">Day</label><select class="form-input" id="pr-p-day">${days.map(x=>`<option${x===p.auto.day?' selected':''}>${x}</option>`).join('')}</select></div>
-        <div class="form-group"><label class="form-label">Time</label><select class="form-input" id="pr-p-time">${times.map(x=>`<option value="${x}"${x===p.auto.time?' selected':''}>${_prTime(x)}</option>`).join('')}</select></div></div>
-      <div class="form-row"><div class="form-group"><label class="form-label">Max web searches per run</label><input class="form-input" type="number" id="pr-p-max" min="1" max="100" value="${esc(p.auto.max_searches)}"></div>
-        <div class="form-group"><label class="form-label">Monthly spend limit ($)</label><input class="form-input" type="number" id="pr-p-limit" min="0" value="${esc(p.auto.monthly_limit)}" placeholder="e.g. 20"></div></div>
-      <div class="pr-sub">Runs start once AI search is connected. Each run will also re-check your saved opportunities.</div>`)}
+        <div class="form-group"><label class="form-label">From</label><select class="form-input" id="pr-p-time">${times.map(x=>`<option value="${x}"${x===p.auto.time?' selected':''}>${_prTime(x)}</option>`).join('')}</select></div></div>
+      <div class="form-row"><div class="form-group"><label class="form-label">Jobs with a builder, over ($)</label><input class="form-input" type="number" id="pr-p-ccmin" min="0" step="500000" value="${esc(p.auto.cc_min)}"></div>
+        <div class="form-group"><label class="form-label">Upcoming DAs, over ($)</label><input class="form-input" type="number" id="pr-p-damin" min="0" step="500000" value="${esc(p.auto.da_min)}"></div></div>
+      <div class="pr-sub" style="line-height:1.5">Reads the NSW Planning Portal’s public data, so it’s free. It runs the first time the app is opened after this time, inside your service radius. Values are each project’s total, as declared by the applicant. Changes apply from the next check.</div>`)}
     ${sec('Services &amp; work types',`${_prChipEditor('services','Add a service and press Enter')}${sugg.length?`<div class="pr-sub" style="margin:10px 0 6px">From your Projects, most won first:</div><div class="pr-chips">${sugg.map(s=>`<button type="button" class="pr-chip add" onclick="_prChipAdd('services',this.dataset.v);this.remove()" data-v="${esc(s)}">+ ${esc(s)}</button>`).join('')}</div>`:''}`)}
     ${sec('Plant &amp; equipment',`${plant.length?`<div class="pr-chips">${plant.map(x=>`<span class="pr-chip auto">${esc(x)}</span>`).join('')}</div>`:'<div class="pr-sub">No plant in your Rate Library yet.</div>'}<div class="pr-sub" style="margin:10px 0 6px">Anything else:</div>${_prChipEditor('plant_extra','Add plant or equipment and press Enter')}`,true)}
     ${sec('Certifications &amp; prequalifications',certs.length?`<div class="pr-chips">${certs.map(x=>`<span class="pr-chip auto">${esc(x)}</span>`).join('')}</div><div class="pr-sub" style="margin-top:8px">Current documents from Compliance. Expired ones are left out.</div>`:'<div class="pr-sub">No current certificates, licences or prequalifications in Compliance yet.</div>',true)}
@@ -12487,8 +12826,9 @@ window._prSaveProfile=()=>{
   const d=_prGet(),p=d.profile;
   p.about=(document.getElementById('pr-p-about')?.value||'').trim();p.radius_km=Math.round(r);p.min_value=min;p.max_value=max;
   p.services=_prTmp.services;p.industries=_prTmp.industries;p.plant_extra=_prTmp.plant_extra;
-  p.auto={enabled:!!document.getElementById('pr-p-auto')?.checked,day:document.getElementById('pr-p-day')?.value||'Monday',time:document.getElementById('pr-p-time')?.value||'06:00',
-    max_searches:Math.min(100,Math.max(1,Math.round(num('pr-p-max')||20))),monthly_limit:num('pr-p-limit')};
+  const ccMin=num('pr-p-ccmin'),daMin=num('pr-p-damin');
+  p.auto={...p.auto,enabled:!!document.getElementById('pr-p-auto')?.checked,day:document.getElementById('pr-p-day')?.value||'Monday',time:document.getElementById('pr-p-time')?.value||'06:00',
+    cc_min:ccMin===''?5000000:Math.max(0,ccMin),da_min:daMin===''?10000000:Math.max(0,daMin)};
   p.showcase_hidden=[...document.querySelectorAll('.pr-p-show')].filter(x=>!x.checked).map(x=>x.value);
   _prSave(d);closeSheet();toast('Company profile saved.','success');renderProspect();
 };
