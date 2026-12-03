@@ -729,15 +729,19 @@ select.tr-in{text-align:left;cursor:pointer;-webkit-appearance:none;appearance:n
 .pr-two{display:grid;grid-template-columns:1fr 1fr;gap:14px}
 .pr-cardhead{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;margin-bottom:12px}
 .pr-cardtitle{font-size:.86rem;font-weight:700;color:var(--text);display:flex;align-items:center}
-#pr-map{height:380px;border-radius:10px;overflow:hidden;border:1px solid var(--border);background:#0B1220}
-#pr-map.leaflet-container{background:#0B1220;font-family:inherit}
-#pr-map .leaflet-bar{border:1px solid var(--bh)!important;box-shadow:none!important}
-#pr-map .leaflet-bar a,#pr-map .leaflet-bar a:hover{background:var(--s2);color:var(--text);border-bottom-color:var(--border)}
-#pr-map .leaflet-control-attribution{background:rgba(7,12,24,.75)!important;color:var(--muted2)!important;font-size:.62rem!important}
-#pr-map .leaflet-control-attribution a{color:#93C5FD!important}
-#pr-map .leaflet-tooltip{background:#0D1525;color:#F1F5F9;border:1px solid #253650;border-radius:8px;box-shadow:0 8px 22px rgba(0,0,0,.45);font-size:.74rem;padding:6px 9px}
-#pr-map .leaflet-tooltip-top:before{border-top-color:#253650}
-#pr-map .leaflet-bar a.pr-fs-btn{display:flex;align-items:center;justify-content:center}
+#pr-map{height:380px;border-radius:10px;overflow:hidden;border:1px solid var(--border);background:#0B1220;isolation:isolate}
+/* The site map on an opportunity's page */
+.pr-oppmap-wrap{margin-top:14px;border-radius:10px;overflow:hidden;border:1px solid var(--border)}
+#pr-oppmap{height:220px;background:#0B1220;isolation:isolate}
+.pr-oppmap-bar{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;padding:6px 8px;background:rgba(10,14,26,.6);border-top:1px solid var(--border);font-size:.74rem}
+:is(#pr-map,#pr-oppmap).leaflet-container{background:#0B1220;font-family:inherit}
+:is(#pr-map,#pr-oppmap) .leaflet-bar{border:1px solid var(--bh)!important;box-shadow:none!important}
+:is(#pr-map,#pr-oppmap) .leaflet-bar a,:is(#pr-map,#pr-oppmap) .leaflet-bar a:hover{background:var(--s2);color:var(--text);border-bottom-color:var(--border)}
+:is(#pr-map,#pr-oppmap) .leaflet-control-attribution{background:rgba(7,12,24,.75)!important;color:var(--muted2)!important;font-size:.62rem!important}
+:is(#pr-map,#pr-oppmap) .leaflet-control-attribution a{color:#93C5FD!important}
+:is(#pr-map,#pr-oppmap) .leaflet-tooltip{background:#0D1525;color:#F1F5F9;border:1px solid #253650;border-radius:8px;box-shadow:0 8px 22px rgba(0,0,0,.45);font-size:.74rem;padding:6px 9px}
+:is(#pr-map,#pr-oppmap) .leaflet-tooltip-top:before{border-top-color:#253650}
+:is(#pr-map,#pr-oppmap) .leaflet-bar a.pr-fs-btn{display:flex;align-items:center;justify-content:center}
 .pr-mapbox{position:relative}
 .pr-maphint{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);z-index:1000;pointer-events:none;max-width:calc(100% - 24px);text-align:center;background:rgba(7,12,24,.86);color:#F1F5F9;border:1px solid #253650;border-radius:9px;padding:9px 14px;font-size:.8rem;font-weight:600;opacity:0;transition:opacity .2s ease}
 .pr-maphint.on{opacity:1}
@@ -762,7 +766,7 @@ html:has(#pr-mapcard.pr-full){overflow:hidden}
 .pr-lpin.out{opacity:.45}
 .pr-lpin:hover{opacity:1}
 .pr-lpin .pr-logo{border-radius:8px;box-shadow:none}
-#pr-map .pr-lpin .pr-logo img{width:100%;height:100%;padding:12%;box-sizing:border-box}
+:is(#pr-map,#pr-oppmap) .pr-lpin .pr-logo img{width:100%;height:100%;padding:12%;box-sizing:border-box}
 .pr-legend{display:flex;align-items:center;gap:8px 10px;flex-wrap:wrap;margin-top:10px;font-size:.74rem;color:var(--muted)}
 .pr-seg.pr-seg-sm button{padding:3px 10px;font-size:.72rem}
 .pr-li{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:10px;margin:0 -10px;border-radius:9px;cursor:pointer;transition:background .15s ease}
@@ -12304,6 +12308,7 @@ function _prAutoCheck(){
 /* ---------- page ---------- */
 function renderProspect(){
   if(_prMap){try{_prMap.remove();}catch(e){}_prMap=null;_prCircle=null;_prTiles=null;_prPins={};}
+  if(_prOppMap){try{_prOppMap.remove();}catch(e){}_prOppMap=null;_prOppTiles=null;}
   const d=_prGet(),cos=_prCompanies(d),auto=d.profile.auto;
   const tabChanged=_prView!==_prLastView;_prLastView=_prView;
   // Keep the list where it was when a row is picked (the list scrolls on its own on narrow screens).
@@ -12322,6 +12327,7 @@ function renderProspect(){
   <div class="${tabChanged?'pr-view':''}">${body}</div>`,'prospect');
   Object.entries(keep).forEach(([id,top])=>{const el=document.getElementById(id);if(el&&top)el.scrollTop=top;});
   if(_prView==='overview')_prInitMap(d);
+  if(_prView==='opps')_prInitOppMap(d);
   if(!_prLogoBusy)setTimeout(_prLogoAuto,400);
 }
 window._prGo=(v,id)=>{
@@ -12350,7 +12356,7 @@ function _prKeysHTML(d,mode,cos){
 }
 function _prBest(d,cos){
   const r=d.profile.radius_km||100,mode=_prPinMode(d),all=d.opportunities.filter(o=>o.status!=='dismissed'),located=all.filter(o=>_prKm(o)!=null);
-  if(mode==='builder'&&!cos)cos=_prCompanies(d);
+  if(!cos)cos=_prCompanies(d);
   const info=new Map(located.map(o=>[o,_prPinInfo(o,mode,cos)]));
   const inside=located.filter(o=>_prKm(o)<=r).sort(_prPinOrder(mode,info));
   const noLoc=all.length-located.length;
@@ -12359,8 +12365,8 @@ function _prBest(d,cos){
     ?`<div class="pr-empty">No opportunities yet.<br>Find opportunities checks the NSW Planning Portal for jobs near you.<div style="margin-top:12px;display:flex;gap:8px;justify-content:center;flex-wrap:wrap"><button class="btn btn-blue btn-sm" onclick="_prRunFeeds()">${icon('refresh')} Find opportunities</button><button class="btn btn-outline btn-sm" onclick="_prOppForm()">${icon('plus')} Add opportunity</button></div></div>`
     :!inside.length?'<div class="pr-empty">None inside this radius.</div>'
     :inside.slice(0,6).map(o=>`<div class="pr-li" onclick="_prGo('opps','${o.id}')">
-        <div style="min-width:0"><div class="pr-li-name">${_prPinDot(info.get(o))}<span class="pr-ellipsis">${esc(o.name)}</span></div>
-        <div class="pr-li-sub" style="margin-left:17px">${esc((o.src?[o.hc||'Builder not named yet',_prKm(o)+' km']:[_prShortLoc(o.location),_prKm(o)+' km',o.stage]).filter(Boolean).join(' · '))}</div></div>
+        <div style="display:flex;gap:12px;align-items:center;min-width:0">${_prOppLogo(o,cos,30)}<div style="min-width:0"><div class="pr-li-name">${_prPinDot(info.get(o))}<span class="pr-ellipsis">${esc(o.name)}</span></div>
+        <div class="pr-li-sub" style="margin-left:17px">${esc((o.src?[o.hc||'Builder not named yet',_prKm(o)+' km']:[_prShortLoc(o.location),_prKm(o)+' km',o.stage]).filter(Boolean).join(' · '))}</div></div></div>
         <div class="pr-li-r">${mode==='fit'&&o.fit?`<span style="color:${PR_FIT_COL[o.fit]};font-weight:600">${o.fit}</span>`:o.cost?`<span class="pr-val">${_prMoney(o.cost)}</span>`:`<span class="pr-sub">${mode==='fit'?'Fit not set':'No value'}</span>`}</div></div>`).join('');
   return{rows,count:`${how} · ${inside.length} inside · ${located.length-inside.length} outside${noLoc?` · ${noLoc} without a location`:''}`};
 }
@@ -12386,7 +12392,7 @@ function _prOverview(d,cos){
   <div class="pr-main">
     <div class="card" id="pr-mapcard">
       <div class="pr-cardhead"><div><div class="pr-cardtitle">Service area</div><div class="pr-sub">Opportunities around the office in North Ryde · zoom in close to see builders’ logos</div></div>
-        <div class="pr-seg" id="pr-mapseg"><button class="${_prMapStyle==='map'?'on':''}" onclick="_prSetMapStyle('map')">Map</button><button class="${_prMapStyle==='sat'?'on':''}" onclick="_prSetMapStyle('sat')">Satellite</button></div></div>
+        <div class="pr-seg" id="pr-mapseg"><button data-s="map" class="${_prMapStyle==='map'?'on':''}" onclick="_prSetMapStyle('map')">Map</button><button data-s="sat" class="${_prMapStyle==='sat'?'on':''}" onclick="_prSetMapStyle('sat')">Satellite</button></div></div>
       <div class="pr-mapbox"><div id="pr-map"></div><div class="pr-maphint" id="pr-maphint">Hold ${_PR_MAC?'⌘':'Ctrl'} and scroll to zoom, or open full screen</div></div>
       <div class="pr-radius"><span>Radius</span><input type="range" min="25" max="300" step="5" value="${r}" oninput="_prSetRadius(this.value)" onchange="_prSettleRadius()"><b id="pr-rad-val">${r} km</b></div>
       <div class="pr-legend"><span>Colour by</span><div class="pr-seg pr-seg-sm" id="pr-pinseg">${PR_PIN_MODES.map(([k,l])=>`<button data-m="${k}" class="${mode===k?'on':''}" onclick="_prSetPinMode('${k}')">${l}</button>`).join('')}</div>
@@ -12408,12 +12414,35 @@ function _prOverview(d,cos){
 
 /* ---------- service-area map ---------- */
 const _prRadiusBounds=r=>L.latLng(_OFFICE.lat,_OFFICE.lng).toBounds(r*2000);
-function _prSetTiles(){
-  if(!_prMap)return;if(_prTiles)_prMap.removeLayer(_prTiles);
+// Esri's dark street map, or satellite imagery.
+function _prTileLayer(s){
   const esri=p=>`https://server.arcgisonline.com/ArcGIS/rest/services/${p}/MapServer/tile/{z}/{y}/{x}`;
-  _prTiles=L.layerGroup(_prMapStyle==='sat'
+  return L.layerGroup(s==='sat'
     ?[L.tileLayer(esri('World_Imagery'),{attribution:'Tiles &copy; Esri',maxZoom:19})]
-    :[L.tileLayer(esri('Canvas/World_Dark_Gray_Base'),{attribution:'Tiles &copy; Esri',maxZoom:16}),L.tileLayer(esri('Canvas/World_Dark_Gray_Reference'),{maxZoom:16})]).addTo(_prMap);
+    :[L.tileLayer(esri('Canvas/World_Dark_Gray_Base'),{attribution:'Tiles &copy; Esri',maxZoom:16}),L.tileLayer(esri('Canvas/World_Dark_Gray_Reference'),{maxZoom:16})]);
+}
+function _prSetTiles(){
+  if(_prMap){if(_prTiles)_prMap.removeLayer(_prTiles);_prTiles=_prTileLayer(_prMapStyle).addTo(_prMap);}
+  if(_prOppMap){if(_prOppTiles)_prOppMap.removeLayer(_prOppTiles);_prOppTiles=_prTileLayer(_prMapStyle).addTo(_prOppMap);}
+}
+/* ---------- the site map on an opportunity's (or development application's) page ---------- */
+let _prOppMap=null,_prOppTiles=null;
+const _prSiteMapHTML=x=>x.lat==null||x.lng==null?'':`<div class="pr-oppmap-wrap"><div id="pr-oppmap"></div>
+  <div class="pr-oppmap-bar"><div class="pr-seg pr-seg-sm" id="pr-oppmapseg">${[['map','Map'],['sat','Satellite']].map(([k,l])=>`<button data-s="${k}" class="${_prMapStyle===k?'on':''}" onclick="_prSetMapStyle('${k}')">${l}</button>`).join('')}</div>
+  <a class="pr-link" href="https://www.google.com/maps/search/?api=1&query=${+x.lat},${+x.lng}" target="_blank" rel="noopener">Open in Google Maps</a></div></div>`;
+function _prInitOppMap(d){
+  const el=document.getElementById('pr-oppmap');if(!el||!window.L)return;
+  const coming=_prOppStatus==='coming',x=coming?d.coming.find(c=>c.id===_prComSel):d.opportunities.find(o=>o.id===_prOppSel);
+  if(!x||x.lat==null||x.lng==null)return;
+  _prOppMap=L.map(el,{zoomSnap:.25,scrollWheelZoom:'center'}).setView([x.lat,x.lng],15,{animate:false});
+  _prOppTiles=_prTileLayer(_prMapStyle).addTo(_prOppMap);
+  // The same pin as on the Overview map close in: the builder's logo ringed in its colour, or a dot.
+  const cos=_prCompanies(d),i=coming?{col:'#338ced'}:_prPinInfo(x,_prPinMode(d),cos),lc=coming?null:_prOppCo(x,cos);
+  const tip=`<b>${esc(coming?_prComingName(x):x.name)}</b>${!coming&&x.hc?'<br>'+esc(x.hc):''}`;
+  if(lc){const p={lc,i,inside:true};p.lm=L.marker([x.lat,x.lng],{icon:_prLogoPinIcon(p),keyboard:false}).addTo(_prOppMap).bindTooltip(tip,{direction:'top',offset:[0,-18]});_prLogoPinLook(p);}
+  else L.circleMarker([x.lat,x.lng],_prPinStyle(i,true)).addTo(_prOppMap).bindTooltip(tip,{direction:'top',offset:[0,-6]});
+  // Wheel zoom needs Ctrl (⌘ on a Mac), so scrolling the page past the map still works.
+  el.parentElement.addEventListener('wheel',e=>{if(!(e.ctrlKey||e.metaKey))e.stopPropagation();},{capture:true,passive:true});
 }
 function _prInitMap(d){
   const el=document.getElementById('pr-map');if(!el||!window.L)return;
@@ -12495,7 +12524,7 @@ window._prSetPinMode=k=>{
 };
 window._prSetRadius=v=>{const d=_prGet();d.profile.radius_km=+v;if(_prCircle)_prCircle.setRadius(+v*1000);_prRestyle(d);};
 window._prSettleRadius=()=>{const d=_prGet();_prSave(d);if(_prMap)_prMap.flyToBounds(_prRadiusBounds(d.profile.radius_km),{padding:[14,14],duration:.6});};
-window._prSetMapStyle=s=>{_prMapStyle=s;_prSetTiles();document.querySelectorAll('#pr-mapseg button').forEach((b,i)=>b.classList.toggle('on',(i===0)===(s==='map')));};
+window._prSetMapStyle=s=>{_prMapStyle=s;_prSetTiles();document.querySelectorAll('#pr-mapseg button,#pr-oppmapseg button').forEach(b=>b.classList.toggle('on',b.dataset.s===s));};
 // Full screen for the map card (map, radius and colours). The browser's own full screen where it has one; on an iPhone,
 // which doesn't, the card fills the app window instead. Esc or the same button comes back out.
 const _PR_MAC=/Mac|iPhone|iPad/i.test(navigator.userAgentData?.platform||navigator.platform||'');
@@ -12601,6 +12630,7 @@ function _prComingDetail(d,c){
       <div style="min-width:0"><div class="pr-h">${esc(_prComingName(c))}</div><div class="pr-sub" style="margin-top:3px">${esc(c.council||'')}${km!=null?` · ${km} km from office`:''}</div></div>
       <div style="text-align:right;flex-shrink:0">${_prLbl('verified')}<div class="pr-sub" style="margin-top:4px">From the Planning Portal ${fmtDate(c.seen_at)}</div></div>
     </div>
+    ${_prSiteMapHTML(c)}
     <div class="pr-section">Development application</div>
     <div class="pr-kv">${kv('Application',esc(c.id)+(c.council_ref?` · council ref ${esc(c.council_ref)}`:''))}${kv('Status',esc(c.status))}${kv('Lodged',c.lodged?fmtDate(c.lodged):'')}${kv('Value',c.cost?`${fmtAUD(c.cost)} <span class="pr-sub">applicant’s estimate</span>`:'')}${kv('Development',esc((c.types||[]).join(', ')))}${size?kv('Size',esc(size)):''}</div>
     <div class="pr-section">What happens next</div>
@@ -12641,6 +12671,7 @@ function _prOppDetail(d,cos,o){
       <div style="min-width:0"><div class="pr-h">${esc(o.name)}</div><div class="pr-sub" style="margin-top:3px">${esc(o.location||'No location')}${km!=null?` · ${km} km from office`:''}</div></div>
       <div style="text-align:right;flex-shrink:0">${_prLbl(o.label)}<div class="pr-sub" style="margin-top:4px">${o.checked_at?'Checked '+fmtDate(o.checked_at):'Not checked yet'}</div></div>
     </div>
+    ${_prSiteMapHTML(o)}
     <div class="pr-section">Project</div>
     <div class="pr-kv">${kv('Client',esc(o.client)+(co?` <a class="pr-link" onclick="_prGo('cos','${co.id}')">Open company</a>`:''))}${kv('Head contractor',esc(o.hc)+(hc&&hc!==co?` <a class="pr-link" onclick="_prGo('cos','${hc.id}')">Open company</a>`:o.hc&&!hc&&o.src?` <a class="pr-link" onclick="_prAddBuilderFromOpp('${o.id}')">Add to Companies</a>`:''))}${kv('Stage',esc(o.stage))}${kv('Value',esc(o.value))}</div>
     ${o.src?_prFeedFacts(o):''}
