@@ -736,6 +736,14 @@ select.tr-in{text-align:left;cursor:pointer;-webkit-appearance:none;appearance:n
 #pr-map .leaflet-control-attribution a{color:#93C5FD!important}
 #pr-map .leaflet-tooltip{background:#0D1525;color:#F1F5F9;border:1px solid #253650;border-radius:8px;box-shadow:0 8px 22px rgba(0,0,0,.45);font-size:.74rem;padding:6px 9px}
 #pr-map .leaflet-tooltip-top:before{border-top-color:#253650}
+#pr-map .leaflet-bar a.pr-fs-btn{display:flex;align-items:center;justify-content:center}
+.pr-mapbox{position:relative}
+.pr-maphint{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);z-index:1000;pointer-events:none;max-width:calc(100% - 24px);text-align:center;background:rgba(7,12,24,.86);color:#F1F5F9;border:1px solid #253650;border-radius:9px;padding:9px 14px;font-size:.8rem;font-weight:600;opacity:0;transition:opacity .2s ease}
+.pr-maphint.on{opacity:1}
+#pr-mapcard.pr-full{position:fixed;inset:0;z-index:400;margin:0;border:none;border-radius:0;display:flex;flex-direction:column;padding:16px 20px calc(14px + env(safe-area-inset-bottom))}
+html:has(#pr-mapcard.pr-full){overflow:hidden}
+#pr-mapcard.pr-full .pr-mapbox{flex:1;min-height:0}
+#pr-mapcard.pr-full #pr-map{height:100%}
 .pr-radius{display:flex;align-items:center;gap:12px;margin-top:12px;font-size:.78rem;color:var(--muted);flex-wrap:wrap}
 .pr-radius input[type=range]{flex:1;max-width:260px;accent-color:var(--blue)}
 .pr-radius b{color:var(--text);min-width:56px}
@@ -12257,9 +12265,11 @@ window._prRunFeeds=async(opts={})=>{
     _prFeedErr=e.message;if(!opts.silent)toast(e.message,'error');
   }finally{
     _prFeedBusy=false;
-    // Don't redraw the page under someone typing in it (the search box, say): just update the button and the badge.
+    // Don't redraw the page under someone typing in it (the search box, say), or while the map is full screen (that would
+    // close it): just update the button and the badge. The map catches up when full screen closes.
     const a=document.activeElement,typing=a&&/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)&&!!a.closest('.main');
-    if(getRoute().page==='prospect'&&!typing)renderProspect();else{_prFeedBtnUpdate();_prNavBadge();}
+    if(_prIsFull()){_prStale=true;_prFeedBtnUpdate();_prNavBadge();}
+    else if(getRoute().page==='prospect'&&!typing)renderProspect();else{_prFeedBtnUpdate();_prNavBadge();}
   }
 };
 // Most recent scheduled day and time at or before now.
@@ -12362,10 +12372,10 @@ function _prOverview(d,cos){
     ${_prStat('send','var(--green-d)','var(--green)',_prItt12(d,cos),'Invitations to tender','From companies you’ve worked on · 12 months')}
   </div>
   <div class="pr-main">
-    <div class="card">
+    <div class="card" id="pr-mapcard">
       <div class="pr-cardhead"><div><div class="pr-cardtitle">Service area</div><div class="pr-sub">Opportunities around the office in North Ryde</div></div>
         <div class="pr-seg" id="pr-mapseg"><button class="${_prMapStyle==='map'?'on':''}" onclick="_prSetMapStyle('map')">Map</button><button class="${_prMapStyle==='sat'?'on':''}" onclick="_prSetMapStyle('sat')">Satellite</button></div></div>
-      <div id="pr-map"></div>
+      <div class="pr-mapbox"><div id="pr-map"></div><div class="pr-maphint" id="pr-maphint">Hold ${_PR_MAC?'⌘':'Ctrl'} and scroll to zoom, or open full screen</div></div>
       <div class="pr-radius"><span>Radius</span><input type="range" min="25" max="300" step="5" value="${r}" oninput="_prSetRadius(this.value)" onchange="_prSettleRadius()"><b id="pr-rad-val">${r} km</b></div>
       <div class="pr-legend"><span>Colour by</span><div class="pr-seg pr-seg-sm" id="pr-pinseg">${PR_PIN_MODES.map(([k,l])=>`<button data-m="${k}" class="${mode===k?'on':''}" onclick="_prSetPinMode('${k}')">${l}</button>`).join('')}</div>
         <div class="pr-keys" id="pr-keys">${_prKeysHTML(d,mode,cos)}</div></div>
@@ -12396,8 +12406,24 @@ function _prSetTiles(){
 function _prInitMap(d){
   const el=document.getElementById('pr-map');if(!el||!window.L)return;
   const r=d.profile.radius_km||100;
-  _prMap=L.map(el,{scrollWheelZoom:false,zoomSnap:.25}).setView([_OFFICE.lat,_OFFICE.lng],9);
+  _prMap=L.map(el,{zoomSnap:.25}).setView([_OFFICE.lat,_OFFICE.lng],9);
   _prSetTiles();
+  new (L.Control.extend({options:{position:'topright'},onAdd(){
+    const bar=L.DomUtil.create('div','leaflet-bar'),a=L.DomUtil.create('a','pr-fs-btn',bar);
+    a.href='#';a.setAttribute('role','button');
+    L.DomEvent.disableClickPropagation(bar);L.DomEvent.on(a,'click',e=>{L.DomEvent.preventDefault(e);_prMapFull();});
+    return bar;}}))().addTo(_prMap);
+  _prFullSync();
+  // The mouse wheel zooms in full screen, or with Ctrl (⌘ on a Mac) held. On its own it scrolls the page as usual, so the
+  // page doesn't get stuck on the map, and a note says how to zoom. Pinching a trackpad counts as Ctrl and zooms too.
+  const card=document.getElementById('pr-mapcard');
+  if(card&&!card._prWheel){card._prWheel=true;let t=null;
+    card.addEventListener('wheel',e=>{
+      if(!e.target.closest||!e.target.closest('#pr-map')||_prIsFull()||e.ctrlKey||e.metaKey)return;
+      e.stopPropagation();
+      const h=document.getElementById('pr-maphint');if(!h)return;
+      h.classList.add('on');clearTimeout(t);t=setTimeout(()=>h.classList.remove('on'),1400);
+    },{capture:true,passive:true});}
   _prCircle=L.circle([_OFFICE.lat,_OFFICE.lng],{radius:r*1000,color:'#3B82F6',weight:1.5,dashArray:'6 6',fillColor:'#3B82F6',fillOpacity:.07}).addTo(_prMap);
   // A diamond, so the office never reads as one of the (round) job pins.
   L.marker([_OFFICE.lat,_OFFICE.lng],{icon:L.divIcon({className:'pr-office',html:'<i></i>',iconSize:[16,16]}),keyboard:false,zIndexOffset:1000}).addTo(_prMap).bindTooltip(`<b>Office</b><br>${esc(_OFFICE.addr)}`,{direction:'top',offset:[0,-8]});
@@ -12431,6 +12457,41 @@ window._prSetPinMode=k=>{
 window._prSetRadius=v=>{const d=_prGet();d.profile.radius_km=+v;if(_prCircle)_prCircle.setRadius(+v*1000);_prRestyle(d);};
 window._prSettleRadius=()=>{const d=_prGet();_prSave(d);if(_prMap)_prMap.flyToBounds(_prRadiusBounds(d.profile.radius_km),{padding:[14,14],duration:.6});};
 window._prSetMapStyle=s=>{_prMapStyle=s;_prSetTiles();document.querySelectorAll('#pr-mapseg button').forEach((b,i)=>b.classList.toggle('on',(i===0)===(s==='map')));};
+// Full screen for the map card (map, radius and colours). The browser's own full screen where it has one; on an iPhone,
+// which doesn't, the card fills the app window instead. Esc or the same button comes back out.
+const _PR_MAC=/Mac|iPhone|iPad/i.test(navigator.userAgentData?.platform||navigator.platform||'');
+const _PR_FS_SVG=p=>`<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="${p}"/></svg>`;
+const _PR_FS_IN=_PR_FS_SVG('M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5'),_PR_FS_OUT=_PR_FS_SVG('M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5');
+const _prFsEl=()=>document.fullscreenElement||document.webkitFullscreenElement||null;
+const _prIsFull=()=>!!document.querySelector('#pr-mapcard.pr-full');
+window._prMapFull=()=>{
+  const card=document.getElementById('pr-mapcard');if(!card)return;
+  if(_prIsFull()){
+    if(_prFsEl())(document.exitFullscreen||document.webkitExitFullscreen).call(document);
+    else{card.classList.remove('pr-full');_prFullSync();}
+    return;
+  }
+  card.classList.add('pr-full');_prFullSync();
+  const go=card.requestFullscreen||card.webkitRequestFullscreen;
+  if(go){try{const p=go.call(card);if(p&&p.catch)p.catch(()=>{});}catch(e){}}
+};
+// After going in or out: the button's icon and label, and the map's size. New jobs found while it was full screen show now.
+let _prStale=false;
+function _prFullSync(){
+  const full=_prIsFull(),b=document.querySelector('#pr-mapcard .pr-fs-btn');
+  if(!full&&_prStale){_prStale=false;if(getRoute().page==='prospect'){setTimeout(renderProspect,50);return;}}
+  if(b){b.innerHTML=full?_PR_FS_OUT:_PR_FS_IN;b.title=full?'Exit full screen (Esc)':'Full screen';b.setAttribute('aria-label',b.title);}
+  const h=document.getElementById('pr-maphint');if(h)h.classList.remove('on');
+  if(_prMap)setTimeout(()=>{if(_prMap)_prMap.invalidateSize({pan:false});},80);
+}
+['fullscreenchange','webkitfullscreenchange'].forEach(ev=>document.addEventListener(ev,()=>{
+  const card=document.getElementById('pr-mapcard');
+  if(!_prFsEl()&&card&&card.classList.contains('pr-full')){card.classList.remove('pr-full');_prFullSync();}
+}));
+document.addEventListener('keydown',e=>{
+  if(e.key!=='Escape'||_prFsEl()||!_prIsFull())return;
+  document.getElementById('pr-mapcard').classList.remove('pr-full');_prFullSync();
+});
 
 /* ---------- Opportunities ---------- */
 function _prOppFiltered(d){
