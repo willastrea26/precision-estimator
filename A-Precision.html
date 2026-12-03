@@ -706,6 +706,109 @@ select.tr-in{text-align:left;cursor:pointer;-webkit-appearance:none;appearance:n
 .cal-legend-item{display:flex;align-items:center;gap:4px;font-size:.65rem;color:var(--muted2)}
 .cal-legend-dot{width:8px;height:8px;border-radius:2px;flex-shrink:0}
 
+/* PROSPECT */
+@keyframes prFade{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+.pr-view{animation:prFade .25s ease both}
+.pr-sub{font-size:.76rem;color:var(--muted2)}
+.pr-text{font-size:.84rem;color:var(--text);line-height:1.55;white-space:pre-wrap}
+.pr-h{font-size:1.05rem;font-weight:700;color:var(--text);line-height:1.3}
+.pr-empty{padding:28px 8px;text-align:center;font-size:.8rem;color:var(--muted2);line-height:1.6}
+.pr-link{color:#93C5FD;cursor:pointer;text-decoration:none;font-size:.76rem}
+.pr-link:hover{text-decoration:underline}
+.pr-ellipsis{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+.pr-new{font-size:.6rem;font-weight:700;color:#93C5FD;background:rgba(59,130,246,.14);border-radius:99px;padding:1px 7px;flex-shrink:0}
+.pr-stats{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;margin-bottom:14px}
+.pr-stat{display:flex;align-items:center;gap:14px;background:var(--s2);border:1px solid var(--border);border-radius:var(--radius);padding:16px 18px;transition:border-color .2s ease}
+.pr-stat:hover{border-color:var(--bh)}
+.pr-stat-ic{width:40px;height:40px;border-radius:11px;display:flex;align-items:center;justify-content:center;flex-shrink:0}
+.pr-stat-v{font-size:1.5rem;font-weight:800;color:var(--text);line-height:1;letter-spacing:-.02em}
+.pr-stat-l{font-size:.78rem;color:var(--text);margin-top:4px}
+.pr-stat-s{font-size:.7rem;color:var(--muted2);margin-top:1px}
+.pr-main{display:grid;grid-template-columns:minmax(0,1.75fr) minmax(0,1fr);gap:14px;margin-bottom:14px}
+.pr-two{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.pr-cardhead{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;margin-bottom:12px}
+.pr-cardtitle{font-size:.86rem;font-weight:700;color:var(--text);display:flex;align-items:center}
+#pr-map{height:380px;border-radius:10px;overflow:hidden;border:1px solid var(--border);background:#0B1220}
+#pr-map.leaflet-container{background:#0B1220;font-family:inherit}
+#pr-map .leaflet-bar{border:1px solid var(--bh)!important;box-shadow:none!important}
+#pr-map .leaflet-bar a,#pr-map .leaflet-bar a:hover{background:var(--s2);color:var(--text);border-bottom-color:var(--border)}
+#pr-map .leaflet-control-attribution{background:rgba(7,12,24,.75)!important;color:var(--muted2)!important;font-size:.62rem!important}
+#pr-map .leaflet-control-attribution a{color:#93C5FD!important}
+#pr-map .leaflet-tooltip{background:#0D1525;color:#F1F5F9;border:1px solid #253650;border-radius:8px;box-shadow:0 8px 22px rgba(0,0,0,.45);font-size:.74rem;padding:6px 9px}
+#pr-map .leaflet-tooltip-top:before{border-top-color:#253650}
+.pr-radius{display:flex;align-items:center;gap:12px;margin-top:12px;font-size:.78rem;color:var(--muted);flex-wrap:wrap}
+.pr-radius input[type=range]{flex:1;max-width:260px;accent-color:var(--blue)}
+.pr-radius b{color:var(--text);min-width:56px}
+.pr-keys{margin-left:auto;display:flex;gap:12px;font-size:.72rem;color:var(--muted2)}
+.pr-dot{display:inline-block;width:9px;height:9px;border-radius:50%;flex-shrink:0}
+.pr-li{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:10px;margin:0 -10px;border-radius:9px;cursor:pointer;transition:background .15s ease}
+.pr-li:hover{background:rgba(255,255,255,.035)}
+.pr-li+.pr-li{border-top:1px solid rgba(255,255,255,.04)}
+.pr-li-name{font-size:.84rem;font-weight:600;color:var(--text);display:flex;align-items:center;gap:8px;min-width:0}
+.pr-li-sub{font-size:.72rem;color:var(--muted2);margin-top:2px}
+.pr-li-r{text-align:right;flex-shrink:0;font-size:.74rem}
+.pr-li.sel{background:rgba(59,130,246,.09);box-shadow:inset 3px 0 0 var(--blue)}
+.pr-split{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.1fr);gap:14px;align-items:start}
+.pr-sticky{position:sticky;top:16px}
+.pr-chips{display:flex;flex-wrap:wrap;gap:6px}
+.pr-chip{display:inline-flex;align-items:center;font-size:.73rem;padding:4px 10px;border-radius:99px;background:rgba(255,255,255,.045);border:1px solid var(--border);color:var(--text);font-family:inherit}
+.pr-chip.auto{border-color:rgba(59,130,246,.35);color:#93C5FD;background:rgba(59,130,246,.08)}
+.pr-chip.add{cursor:pointer;color:#93C5FD;border-style:dashed}
+.pr-chip-x{background:none;border:none;color:var(--muted);cursor:pointer;margin-left:6px;padding:0;font-size:.9rem;line-height:1}
+.pr-chip-x:hover{color:var(--red)}
+.pr-section{font-size:.62rem;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.1em;margin:18px 0 8px}
+.pr-why{padding:11px 13px;border-radius:10px;background:rgba(139,92,246,.06);border:1px solid rgba(139,92,246,.2)}
+.pr-why-t{font-size:.8rem;color:var(--text);line-height:1.6;margin-top:7px;white-space:pre-wrap}
+.pr-src{display:flex;justify-content:space-between;gap:10px;font-size:.78rem;padding:7px 0}
+.pr-src+.pr-src{border-top:1px solid rgba(255,255,255,.04)}
+.pr-src a{color:#93C5FD;text-decoration:none;display:inline-flex;gap:6px;align-items:center;min-width:0}
+.pr-filters{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:14px}
+.pr-filters .form-input{width:auto;min-width:190px;padding:7px 11px;font-size:.8rem}
+.pr-legend{margin-left:auto;display:flex;gap:12px;font-size:.74rem;color:var(--muted2)}
+.pr-legend span{display:inline-flex;gap:5px;align-items:center}
+.pr-seg{display:inline-flex;background:rgba(255,255,255,.04);border:1px solid var(--border);border-radius:9px;padding:3px;gap:2px}
+.pr-seg button{background:none;border:none;color:var(--muted);font-size:.76rem;font-weight:600;padding:5px 12px;border-radius:7px;cursor:pointer;transition:all .15s ease;font-family:inherit}
+.pr-seg button:hover{color:var(--text)}
+.pr-seg button.on{background:rgba(59,130,246,.18);color:#93C5FD;box-shadow:inset 0 0 0 1px rgba(59,130,246,.45)}
+.pr-toggle{display:inline-flex;align-items:center;gap:7px;font-size:.78rem;color:var(--muted);cursor:pointer;padding:6px 10px;border:1px solid var(--border);border-radius:9px}
+.pr-toggle input,.pr-check input{accent-color:var(--blue)}
+.pr-check{display:flex;gap:9px;align-items:center;font-size:.83rem;color:var(--text);padding:4px 0;cursor:pointer}
+.pr-mark{display:inline-flex;align-items:center;justify-content:center;width:18px;height:18px;border-radius:50%;font-size:.66rem;font-weight:800;flex-shrink:0}
+.pr-mark.verified{background:rgba(16,185,129,.16);color:var(--green)}
+.pr-mark.ai{background:rgba(139,92,246,.18);color:#A78BFA}
+.pr-mark.lead{background:rgba(245,158,11,.16);color:var(--amber)}
+.pr-kv{display:grid;grid-template-columns:120px 1fr;gap:7px 12px;font-size:.8rem}
+.pr-kv .k{color:var(--muted)}
+.pr-kv .v{color:var(--text);min-width:0;overflow-wrap:anywhere}
+.pr-contact{padding:10px 0;display:flex;justify-content:space-between;gap:10px}
+.pr-contact+.pr-contact{border-top:1px solid rgba(255,255,255,.04)}
+.pr-cname{font-size:.85rem;color:var(--text);font-weight:600}
+.pr-cdet{font-size:.78rem;color:var(--muted);overflow-wrap:anywhere}
+.pr-actions{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-top:18px;padding-top:14px;border-top:1px solid var(--border)}
+.pr-mini{width:auto!important;padding:5px 9px!important;font-size:.78rem!important}
+.pr-stages{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-bottom:14px}
+.pr-stagechip{display:inline-flex;align-items:center;gap:8px;font-size:.78rem;color:var(--muted);padding:7px 12px;border-radius:9px;background:var(--s2);border:1px solid var(--border);cursor:pointer;transition:all .15s ease;font-family:inherit}
+.pr-stagechip b{color:var(--text);font-size:.86rem}
+.pr-stagechip:hover{border-color:var(--bh)}
+.pr-stagechip.on{border-color:rgba(59,130,246,.5);background:rgba(59,130,246,.1);color:#93C5FD}
+.pr-track{display:grid;grid-template-columns:repeat(6,1fr);gap:4px}
+.pr-track div{height:5px;border-radius:3px;background:rgba(255,255,255,.07)}
+.pr-track div.done{background:rgba(16,185,129,.6)}
+.pr-track div.on{background:var(--blue)}
+.pr-act{display:grid;grid-template-columns:92px 1fr;gap:10px;font-size:.8rem;padding:8px 0}
+.pr-act+.pr-act{border-top:1px solid rgba(255,255,255,.04)}
+.pr-chat{display:grid;grid-template-columns:260px minmax(0,1fr);gap:14px;align-items:start}
+.pr-off{opacity:.55;cursor:not-allowed!important}
+.pr-ai{border-color:rgba(217,119,87,.5)!important;color:#D97757!important;background:rgba(217,119,87,.06)!important}
+.pr-logo{display:inline-flex;align-items:center;justify-content:center;flex-shrink:0;border-radius:9px;overflow:hidden;background:#fff;box-shadow:0 0 0 1px rgba(255,255,255,.08)}
+.pr-logo img{width:100%;height:100%;object-fit:contain;padding:14%;box-sizing:border-box;display:block}
+.pr-logo.mono{color:#fff;font-weight:700;letter-spacing:.02em;box-shadow:inset 0 0 0 1px rgba(255,255,255,.12)}
+.pr-sug{position:absolute;left:0;right:0;top:62px;z-index:5;background:var(--s2);border:1px solid var(--bh);border-radius:9px;box-shadow:0 10px 30px rgba(0,0,0,.55);max-height:240px;overflow-y:auto;display:none}
+.pr-psec{padding:16px 0;border-top:1px solid var(--border)}
+.pr-psec:first-of-type{border-top:none}
+.pr-psec-h{display:flex;justify-content:space-between;align-items:center;font-size:.82rem;font-weight:700;color:var(--text);margin-bottom:10px}
+@media (max-width:1150px){.pr-main,.pr-split,.pr-chat,.pr-two{grid-template-columns:1fr}.pr-stats{grid-template-columns:1fr}.pr-sticky{position:static}.pr-legend{margin-left:0}}
+
 /* COMPLIANCE TRACKER */
 .comp-stats{display:grid;grid-template-columns:repeat(4,1fr);gap:12px}
 .comp-stat{background:var(--s2);border:1px solid var(--border);border-radius:10px;padding:14px 16px}
@@ -884,7 +987,7 @@ async function _sbLoad(){
   const{data:{user}}=await _sb.auth.getUser();
   if(!user)return false;
   _c.userId=user.id;_c.userEmail=user.email;
-  const[p,r,pr,co,q,cm,s,sr]=await Promise.all([
+  const[p,r,pr,co,q,cm,s,sr,pd]=await Promise.all([
     _sb.from('projects').select('*').eq('user_id',user.id),
     _sb.from('rates').select('*').eq('user_id',user.id),
     _sb.from('productivity').select('*').eq('user_id',user.id),
@@ -893,6 +996,7 @@ async function _sbLoad(){
     _sb.from('compliance_documents').select('*').eq('user_id',user.id),
     _sb.from('app_settings').select('*').eq('user_id',user.id).maybeSingle(),
     _sb.from('supplier_rates').select('data').eq('id',_SR_ROW_ID).maybeSingle(),
+    _sb.from('prospect_data').select('data').eq('id',_PR_ROW_ID).maybeSingle(),
   ]);
   _c.projects=p.data||[];_c.rates=r.data||[];_c.productivity=pr.data||[];
   _c.contacts=co.data||[];_c.quotes=q.data||[];_c.compliance=cm.data||[];
@@ -912,6 +1016,13 @@ async function _sbLoad(){
     // Table empty — push up from localStorage if it has data (first-time migration)
     const _lsSR=localStorage.getItem(_SR_KEY);
     if(_lsSR){try{const _arr=JSON.parse(_lsSR);if(_arr.length)_srSave(_arr);}catch(e){}}
+  }
+  // Prospect: shared document. Until its table exists the data stays on this device.
+  if(pd.error){_prCloud=_prMissingTable(pd.error)?false:null;if(_prCloud===null)console.error('prospect load:',pd.error.message);}
+  else{
+    _prCloud=true;
+    if(pd.data?.data){localStorage.setItem(_PR_KEY,JSON.stringify(pd.data.data));_prData=null;}
+    else{const _lsPR=localStorage.getItem(_PR_KEY);if(_lsPR){try{_prPush(JSON.parse(_lsPR));}catch(e){}}}
   }
   return true;
 }
@@ -1261,6 +1372,7 @@ function renderShell(content,activePage){
     {key:'rate-library',label:'Rate Library',icon:'hardhat'},{key:'supplier-rates',label:'Supplier Rates',icon:'rates'},
     {key:'productivity',label:'Productivity Library',icon:'productivity'},
     {key:'quotes',label:'All Quotes',icon:'quotes'},
+    {key:'prospect',label:'Prospect',icon:'target'},
     {key:'financial',label:'Financial',icon:'dollar'},
     {key:'contacts',label:'Contacts',icon:'contacts'},
     {key:'risks',label:'Risk Register',icon:'risks'},
@@ -1270,8 +1382,10 @@ function renderShell(content,activePage){
     {key:'settings',label:'Settings',icon:'settings'},
   ];
   const compAlertN=DB.getCompliance().filter(d=>d.status!=='archived'&&!d.has_no_expiry&&d.expiry_date&&daysUntil(d.expiry_date)<=30).length;
+  const prNewN=_prGet().opportunities.filter(o=>o.status==='new').length;
   const navHTML=nav.map(n=>{
-    const bdg=n.key==='compliance'&&compAlertN>0?`<span class="nav-badge">${compAlertN}</span>`:'';
+    const bdg=n.key==='compliance'&&compAlertN>0?`<span class="nav-badge">${compAlertN}</span>`
+      :n.key==='prospect'&&prNewN>0?`<span class="nav-badge" style="background:var(--blue)" title="${prNewN} new opportunit${prNewN!==1?'ies':'y'} to review">${prNewN}</span>`:'';
     return`<a class="nav-item${activePage===n.key?' active':''}" href="#${n.key}" style="display:flex;gap:10px;align-items:center">${icon(n.icon)} <span style="flex:1">${esc(n.label)}</span>${bdg}</a>`;
   }).join('');
   const initials=(user?.email||'U')[0].toUpperCase();
@@ -11767,6 +11881,619 @@ function projLostReason(p){
 }
 
 /* ================================================================
+   PROSPECT  (business development: opportunities, companies, follow-ups)
+   One shared JSON document, kept in localStorage and synced to the Supabase
+   "prospect_data" table once it exists (supabase/prospect.sql). People live in
+   the existing Contacts list; Prospect only adds each contact's role and how it
+   was verified (contact_meta). Clients are picked up from Projects automatically.
+================================================================ */
+const _PR_KEY='ap_prospect',_PR_ROW_ID='shared';
+let _prCloud=null,_prData=null; // _prCloud false = table not created yet, so data stays on this device
+const PR_STAGES=['Target','Contacted','Met','On tender list','Invited to tender','Won work'];
+const PR_OPP_STAGES=['Concept','Planning','Approved','Open tender','Awarded to head contractor','Under construction'];
+const PR_FITS=['Strong','Good','Moderate','Low'];
+const PR_FIT_COL={Strong:'#10B981',Good:'#3B82F6',Moderate:'#F59E0B',Low:'#64748B'};
+const PR_FIT_CLS={Strong:'badge-green',Good:'badge-blue',Moderate:'badge-amber',Low:'badge-grey'};
+const PR_CO_TYPES=['Head contractor','Council','Developer','Utility','Government agency','Consultant','Other'];
+const PR_RELS=['','New','Warm','Strong','Cold'];
+const PR_REL_CLS={New:'badge-grey',Warm:'badge-blue',Strong:'badge-green',Cold:'badge-amber'};
+const PR_FU_TYPES=['Call','Email','Meeting','Research','Other'];
+const PR_ACT_TYPES=['Call','Email','Meeting','Note'];
+const PR_WON=['awarded','in_progress','completed'];
+const PR_OPEN=['estimating','submitted','awaiting_decision'];
+const PR_PLANT=new Set(['excavators','loaders_skid_steers','rollers_compaction','trucks_tippers','dumpers','water_carts','vac_trucks','attachments','small_plant']);
+const PR_LBL={verified:['badge-green','✓ Verified','✓','Checked against a source'],ai:['badge-purple','✦ AI recommendation','✦','The AI’s suggestion, not a fact'],lead:['badge-amber','? Unverified lead','?','Not confirmed — check before acting']};
+let _prView='overview',_prLastView=null,_prOppSel=null,_prOppStatus='active',_prInside=false,_prOppQ='',_prCoSel=null,_prCoStage=null,_prCoQ='';
+let _prMap=null,_prCircle=null,_prTiles=null,_prPins={},_prMapStyle='map',_prLoc=null,_prLocTimer=null,_prTmp=null;
+
+/* ---------- data ---------- */
+function _prDefaults(){return{version:1,profile:{about:'',radius_km:100,services:[],plant_extra:[],industries:[],min_value:'',max_value:'',showcase_hidden:[],
+  auto:{enabled:true,day:'Monday',time:'06:00',max_searches:20,monthly_limit:''}},companies:[],opportunities:[],followups:[],activities:[],contact_meta:{}};}
+function _prGet(){
+  if(_prData)return _prData;
+  let d=null;try{d=JSON.parse(localStorage.getItem(_PR_KEY)||'null');}catch(e){}
+  const def=_prDefaults();
+  if(!d||typeof d!=='object'){_prData=def;return _prData;}
+  const p=d.profile||{};
+  _prData={...def,...d,profile:{...def.profile,...p,auto:{...def.profile.auto,...(p.auto||{})}},contact_meta:d.contact_meta||{}};
+  ['companies','opportunities','followups','activities'].forEach(k=>{if(!Array.isArray(_prData[k]))_prData[k]=[];});
+  return _prData;
+}
+const _prMissingTable=e=>!!e&&(e.code==='42P01'||e.code==='PGRST205'||/does not exist|schema cache|could not find the table/i.test(e.message||''));
+function _prPush(d){
+  if(_prCloud===false||!_c.userId)return;
+  _sb.from('prospect_data').upsert({id:_PR_ROW_ID,data:d,updated_at:d.updated_at||new Date().toISOString()},{onConflict:'id'})
+    .then(({error})=>{
+      if(!error){_prCloud=true;return;}
+      if(_prMissingTable(error)){_prCloud=false;return;}
+      console.error('prospect save:',error.message);toast('Prospect save error: '+error.message,'error');
+    });
+}
+function _prSave(d){d.updated_at=new Date().toISOString();_prData=d;try{localStorage.setItem(_PR_KEY,JSON.stringify(d));}catch(e){}_prPush(d);}
+
+/* ---------- helpers ---------- */
+const _prNorm=s=>String(s||'').toLowerCase().replace(/&/g,' and ').replace(/\b(pty|ltd|limited|p\/l|inc)\b/g,' ').replace(/[^a-z0-9]+/g,' ').trim();
+const _prKeys=c=>[c.name,...(c.aliases||[])].map(_prNorm).filter(Boolean);
+const _prDomain=w=>{const s=String(w||'').trim();if(!s)return'';try{return new URL(/^https?:\/\//i.test(s)?s:'https://'+s).hostname.replace(/^www\./,'');}catch(e){return'';}};
+const _prSafeUrl=u=>{const s=String(u||'').trim();return /^https?:\/\//i.test(s)?s:(s?'https://'+s:'#');};
+const _prLbl=k=>k&&PR_LBL[k]?`<span class="badge ${PR_LBL[k][0]}">${PR_LBL[k][1]}</span>`:'';
+const _prMark=k=>k&&PR_LBL[k]?`<span class="pr-mark ${k}" title="${PR_LBL[k][1].slice(2)} — ${PR_LBL[k][3]}">${PR_LBL[k][2]}</span>`:'';
+const _prFitPill=f=>f?`<span class="badge ${PR_FIT_CLS[f]}">${f} fit</span>`:'<span class="badge badge-grey">Fit not set</span>';
+const _prStagePill=i=>`<span class="badge ${i>=5?'badge-green':i>=3?'badge-blue':i>=1?'badge-purple':'badge-grey'}">${PR_STAGES[i]}</span>`;
+const _prKm=o=>o&&o.lat!=null&&o.lng!=null?Math.round(_haversineKm(_OFFICE.lat,_OFFICE.lng,o.lat,o.lng)):null;
+const _prRel=n=>n<0?`${-n}d overdue`:n===0?'Today':n===1?'Tomorrow':`in ${n} days`;
+const _prRelCls=n=>n<3?'days-red':n<7?'days-orange':'days-green';
+const _prTime=t=>{const[h,m]=String(t||'06:00').split(':').map(Number);const hh=h%12||12,ap=h>=12?'pm':'am';return m?`${hh}:${String(m).padStart(2,'0')}${ap}`:`${hh}${ap}`;};
+const _prShortLoc=s=>String(s||'').split(',')[0].trim();
+const _prAiBtn=(label,cls='btn-outline btn-sm')=>`<button class="btn ${cls} pr-ai pr-off" disabled title="Connects once AI search is set up">${CLAUDE_ICON_SVG}${label}</button>`;
+const _prStat=(ic,bg,col,v,l,s)=>`<div class="pr-stat"><div class="pr-stat-ic" style="background:${bg};color:${col}">${icon(ic)}</div><div><div class="pr-stat-v"${col==='var(--red)'?' style="color:var(--red)"':''}>${v}</div><div class="pr-stat-l">${l}</div><div class="pr-stat-s">${s}</div></div></div>`;
+const _PR_LOGO_COLS=['#2563EB','#7C3AED','#0891B2','#059669','#D97706','#DB2777'];
+const _prIni=n=>String(n||'?').split(/\s+/).filter(w=>/^[A-Za-z0-9]/.test(w)).slice(0,2).map(w=>w[0]).join('').toUpperCase()||'?';
+const _prLogoCol=n=>_PR_LOGO_COLS[[...String(n||'')].reduce((a,ch)=>a+ch.charCodeAt(0),0)%_PR_LOGO_COLS.length];
+// Logo from the company's website icon; an initials tile when there's no website or no usable icon.
+function _prLogo(c,size){
+  const box=`width:${size}px;height:${size}px;font-size:${Math.round(size*.36)}px`,dom=_prDomain(c.website);
+  if(!dom)return`<span class="pr-logo mono" style="${box};background:${_prLogoCol(c.name)}">${esc(_prIni(c.name))}</span>`;
+  return`<span class="pr-logo" style="${box}" data-ini="${esc(_prIni(c.name))}" data-col="${_prLogoCol(c.name)}"><img src="https://www.google.com/s2/favicons?domain=${encodeURIComponent(dom)}&sz=128" alt="" onerror="_prMono(this)" onload="if(this.naturalWidth<32)_prMono(this)"></span>`;
+}
+window._prMono=img=>{const t=img.parentElement;if(!t)return;t.classList.add('mono');t.style.background=t.dataset.col;t.textContent=t.dataset.ini;};
+
+/* ---------- companies: stored ones plus clients found in Projects ---------- */
+function _prDecorate(c,ps){
+  ps=ps.slice().sort((a,b)=>String(b.created_at||'').localeCompare(String(a.created_at||'')));
+  const won=ps.filter(p=>PR_WON.includes(p.status)).length,pend=ps.filter(p=>PR_OPEN.includes(p.status)).length;
+  const derived=won?5:ps.length?4:0,last=ps[0]?.created_at||null;
+  const months=last?Math.floor((Date.now()-new Date(last).getTime())/(30.44*864e5)):null;
+  return{...c,projects:ps,won,pend,derived,stage:Math.max(derived,c.stage!=null&&c.stage!==''?+c.stage:0),lastProject:last,months,dormant:months!=null&&months>=12};
+}
+function _prCompanies(d){
+  const byClient={};
+  DB.getProjects().filter(p=>p.lifecycle_status!=='deleted'&&p.client).forEach(p=>{const k=_prNorm(p.client);if(k)(byClient[k]=byClient[k]||[]).push(p);});
+  const used=new Set();
+  const out=d.companies.map(c=>{const ps=[];_prKeys(c).forEach(k=>{if(byClient[k]&&!used.has(k)){ps.push(...byClient[k]);used.add(k);}});return _prDecorate({...c,auto:false},ps);});
+  Object.keys(byClient).forEach(k=>{if(used.has(k))return;const ps=byClient[k];
+    out.push(_prDecorate({id:'auto:'+k,name:String(ps[0].client).trim(),aliases:[],type:'',website:'',stage:null,rel:'',notes:'',auto:true},ps));});
+  return out;
+}
+// Clients from Projects become stored companies the first time they're edited or contacted.
+function _prEnsureCo(d,id){
+  if(!id)return null;
+  if(!String(id).startsWith('auto:'))return d.companies.find(c=>c.id===id)||null;
+  const a=_prCompanies(d).find(c=>c.id===id);if(!a)return null;
+  const c={id:uid(),name:a.name,aliases:[],type:'',website:'',stage:null,rel:'',notes:'',created_at:new Date().toISOString()};
+  d.companies.push(c);if(_prCoSel===id)_prCoSel=c.id;
+  return c;
+}
+const _prBumpStage=(c,type)=>{const min=type==='Meeting'?2:(type==='Call'||type==='Email')?1:0;if((+c.stage||0)<min)c.stage=min;};
+function _prCoContacts(d,c){
+  const ks=new Set(_prKeys(c));
+  return DB.getContacts().filter(ct=>ks.has(_prNorm(ct.company_name))).map(ct=>{const m=d.contact_meta[ct.id]||{};
+    return{...ct,role:m.role||((ct.notes||'').match(/^Role:\s*(.+)$/m)||[])[1]||'',label:m.label||'verified',source:m.source||'In your Contacts'};});
+}
+function _prFindCo(cos,name){const k=_prNorm(name);return k?cos.find(c=>_prKeys(c).includes(k))||null:null;}
+const _prContactRow=c=>`<div class="pr-contact"><div style="min-width:0"><div class="pr-sub">${esc(c.role||'Role not set')}${c.company?' · '+esc(c.company):''}</div><div class="pr-cname">${esc(c.contact_person||'—')}</div><div class="pr-cdet">${[c.email,c.phone].filter(Boolean).map(esc).join(' · ')||'No email or phone'}</div></div><div style="text-align:right;flex-shrink:0">${_prLbl(c.label)}<div class="pr-sub" style="margin-top:3px;max-width:200px">${esc(c.source)}</div></div></div>`;
+// Invitations to tender in the last 12 months from companies with activity logged before the invitation.
+function _prItt12(d,cos){
+  const yearAgo=Date.now()-365*864e5;let n=0;
+  cos.filter(c=>!c.auto).forEach(c=>{
+    const ts=d.activities.filter(a=>a.company_id===c.id).map(a=>new Date(a.date).getTime()).filter(Boolean);
+    if(!ts.length)return;const first=Math.min(...ts);
+    n+=c.projects.filter(p=>{const t=new Date(p.created_at).getTime();return t>=yearAgo&&t>=first;}).length;
+  });
+  return n;
+}
+
+/* ---------- page ---------- */
+function renderProspect(){
+  if(_prMap){try{_prMap.remove();}catch(e){}_prMap=null;_prCircle=null;_prTiles=null;_prPins={};}
+  const d=_prGet(),cos=_prCompanies(d),auto=d.profile.auto;
+  const tabChanged=_prView!==_prLastView;_prLastView=_prView;
+  const body=_prView==='opps'?_prOppsView(d,cos):_prView==='cos'?_prCosView(d,cos):_prView==='assistant'?_prAssistantView():_prOverview(d,cos);
+  renderShell(`
+  <div class="page-header" style="margin-bottom:16px"><div>
+      <div class="page-title">Prospect</div>
+      <div class="page-sub">Find work before it reaches tender, and turn relationships into invitations.</div>
+      <div class="pr-sub" style="margin-top:6px;display:flex;gap:6px;align-items:center">${icon('calendar')} ${auto.enabled?`Automatic search every ${esc(auto.day)} at ${_prTime(auto.time)} · starts once AI search is connected`:'Automatic search is off'}</div>
+      ${_prCloud===false?'<div class="pr-sub" style="margin-top:4px;color:var(--amber)">Saved on this device only — run the Prospect SQL in Supabase to share it across devices.</div>':''}
+    </div>
+    <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><button class="btn btn-outline" onclick="_prOpenProfile()">Company profile</button>${_prAiBtn('Find opportunities','btn-outline')}<button class="btn btn-blue" onclick="_prOppForm()">${icon('plus')} Add opportunity</button></div></div>
+  <div class="proj-tabs" style="margin-bottom:18px">${[['overview','Overview'],['opps','Opportunities'],['cos','Companies'],['assistant','Assistant']].map(([k,l])=>`<button class="proj-tab${_prView===k?' active':''}" onclick="_prGo('${k}')">${l}</button>`).join('')}</div>
+  <div class="${tabChanged?'pr-view':''}">${body}</div>`,'prospect');
+  if(_prView==='overview')_prInitMap(d);
+}
+window._prGo=(v,id)=>{
+  if(v==='opps'&&id){_prOppSel=id;_prOppStatus='active';_prInside=false;_prOppQ='';}
+  if(v==='cos'&&id){_prCoSel=id;_prCoStage=null;_prCoQ='';}
+  _prView=v;renderProspect();window.scrollTo(0,0);
+};
+
+/* ---------- Overview ---------- */
+function _prBest(d){
+  const r=d.profile.radius_km||100,all=d.opportunities.filter(o=>o.status!=='dismissed'),located=all.filter(o=>_prKm(o)!=null);
+  const inside=located.filter(o=>_prKm(o)<=r).sort((a,b)=>(a.fit?PR_FITS.indexOf(a.fit):4)-(b.fit?PR_FITS.indexOf(b.fit):4));
+  const noLoc=all.length-located.length;
+  const rows=!all.length
+    ?`<div class="pr-empty">No opportunities yet.<div style="margin-top:12px"><button class="btn btn-blue btn-sm" onclick="_prOppForm()">${icon('plus')} Add opportunity</button></div></div>`
+    :!inside.length?'<div class="pr-empty">None inside this radius.</div>'
+    :inside.slice(0,6).map(o=>`<div class="pr-li" onclick="_prGo('opps','${o.id}')">
+        <div style="min-width:0"><div class="pr-li-name"><span class="pr-dot" style="background:${PR_FIT_COL[o.fit]||'#64748B'}"></span><span class="pr-ellipsis">${esc(o.name)}</span></div>
+        <div class="pr-li-sub" style="margin-left:17px">${esc([_prShortLoc(o.location),_prKm(o)+' km',o.stage].filter(Boolean).join(' · '))}</div></div>
+        <div class="pr-li-r">${o.fit?`<span style="color:${PR_FIT_COL[o.fit]};font-weight:600">${o.fit}</span>`:'<span class="pr-sub">Fit not set</span>'}</div></div>`).join('');
+  return{rows,count:`${inside.length} inside · ${located.length-inside.length} outside${noLoc?` · ${noLoc} without a location`:''}`};
+}
+function _prFuRow(d,f,inCompany){
+  const n=daysUntil(f.due),opp=f.opp_id?d.opportunities.find(o=>o.id===f.opp_id):null,co=f.company_id?d.companies.find(c=>c.id===f.company_id):null;
+  const target=[co?.name,opp?.name].filter(Boolean).join(' · ');
+  const go=!inCompany&&co?`_prGo('cos','${co.id}')`:!inCompany&&opp?`_prGo('opps','${opp.id}')`:'';
+  return`<div class="pr-li"${go?` onclick="${go}"`:' style="cursor:default"'}><div style="min-width:0"><div class="pr-li-name"><span class="pr-ellipsis">${esc(f.title)}</span></div><div class="pr-li-sub">${esc(f.type)}${!inCompany&&target?' · '+esc(target):''}</div></div>
+    <div class="pr-li-r" style="display:flex;gap:10px;align-items:center"><div><div class="${n==null?'':_prRelCls(n)}">${n==null?'No date':_prRel(n)}</div><div class="pr-sub">${f.due?fmtDate(f.due):''}</div></div><button class="btn btn-outline btn-xs" onclick="event.stopPropagation();_prFuDone('${f.id}')">Done</button></div></div>`;
+}
+function _prOverview(d,cos){
+  const opps=d.opportunities.filter(o=>o.status!=='dismissed');
+  const fus=d.followups.filter(f=>!f.done_at).sort((a,b)=>String(a.due||'9').localeCompare(String(b.due||'9')));
+  const due=fus.filter(f=>{const n=daysUntil(f.due);return n!=null&&n<=0;}).length,week=fus.filter(f=>{const n=daysUntil(f.due);return n>0&&n<=7;}).length;
+  const r=d.profile.radius_km||100,b=_prBest(d);
+  const dormant=cos.filter(c=>c.dormant).sort((a,b2)=>b2.months-a.months).slice(0,5);
+  return`
+  <div class="pr-stats">
+    ${_prStat('target','var(--blue-d)','var(--blue)',opps.length,'Open opportunities',opps.length?`${opps.filter(o=>o.fit==='Strong').length} strong fit · ${opps.filter(o=>o.status==='saved').length} saved`:'Add one to get started')}
+    ${_prStat('calcheck',due?'var(--red-d)':'var(--green-d)',due?'var(--red)':'var(--green)',due,'Follow-ups due',week?`${week} more this week`:'Nothing else this week')}
+    ${_prStat('send','var(--green-d)','var(--green)',_prItt12(d,cos),'Invitations to tender','From companies you’ve worked on · 12 months')}
+  </div>
+  <div class="pr-main">
+    <div class="card">
+      <div class="pr-cardhead"><div><div class="pr-cardtitle">Service area</div><div class="pr-sub">Opportunities around the office in North Ryde</div></div>
+        <div class="pr-seg" id="pr-mapseg"><button class="${_prMapStyle==='map'?'on':''}" onclick="_prSetMapStyle('map')">Map</button><button class="${_prMapStyle==='sat'?'on':''}" onclick="_prSetMapStyle('sat')">Satellite</button></div></div>
+      <div id="pr-map"></div>
+      <div class="pr-radius"><span>Radius</span><input type="range" min="25" max="300" step="5" value="${r}" oninput="_prSetRadius(this.value)" onchange="_prSettleRadius()"><b id="pr-rad-val">${r} km</b>
+        <div class="pr-keys">${PR_FITS.map(f=>`<span><span class="pr-dot" style="background:${PR_FIT_COL[f]}"></span> ${f}</span>`).join('')}</div></div>
+    </div>
+    <div class="card">
+      <div class="pr-cardhead"><div><div class="pr-cardtitle">Best fits inside <span id="pr-rad-title" style="margin-left:4px">${r} km</span></div><div class="pr-sub" id="pr-rad-count">${b.count}</div></div></div>
+      <div id="pr-best">${b.rows}</div>
+    </div>
+  </div>
+  <div class="pr-two">
+    <div class="card"><div class="pr-cardhead"><div class="pr-cardtitle">Follow-ups</div><button class="btn btn-ghost btn-sm" onclick="_prFuForm()">${icon('plus')} New</button></div>
+      ${fus.length?fus.slice(0,6).map(f=>_prFuRow(d,f,false)).join(''):'<div class="pr-empty">No follow-ups set. Add one from a company or an opportunity.</div>'}</div>
+    <div class="card"><div class="pr-cardhead"><div><div class="pr-cardtitle">Reconnect with</div><div class="pr-sub">Clients in your Projects with no tender in the last 12 months</div></div></div>
+      ${dormant.length?dormant.map(c=>`<div class="pr-li" onclick="_prGo('cos','${c.id}')"><div style="display:flex;gap:12px;align-items:center;min-width:0">${_prLogo(c,30)}<div style="min-width:0"><div class="pr-li-name"><span class="pr-ellipsis">${esc(c.name)}</span></div><div class="pr-li-sub">${c.projects.length} tender${c.projects.length!==1?'s':''} · ${c.won} won</div></div></div>
+        <div class="pr-li-r"><div class="days-orange">${c.months} months</div><div class="pr-sub">since last tender</div></div></div>`).join(''):'<div class="pr-empty">No dormant clients — every client in Projects has sent a tender in the last 12 months.</div>'}</div>
+  </div>`;
+}
+
+/* ---------- service-area map ---------- */
+const _prRadiusBounds=r=>L.latLng(_OFFICE.lat,_OFFICE.lng).toBounds(r*2000);
+function _prSetTiles(){
+  if(!_prMap)return;if(_prTiles)_prMap.removeLayer(_prTiles);
+  const esri=p=>`https://server.arcgisonline.com/ArcGIS/rest/services/${p}/MapServer/tile/{z}/{y}/{x}`;
+  _prTiles=L.layerGroup(_prMapStyle==='sat'
+    ?[L.tileLayer(esri('World_Imagery'),{attribution:'Tiles &copy; Esri',maxZoom:19})]
+    :[L.tileLayer(esri('Canvas/World_Dark_Gray_Base'),{attribution:'Tiles &copy; Esri',maxZoom:16}),L.tileLayer(esri('Canvas/World_Dark_Gray_Reference'),{maxZoom:16})]).addTo(_prMap);
+}
+function _prInitMap(d){
+  const el=document.getElementById('pr-map');if(!el||!window.L)return;
+  const r=d.profile.radius_km||100;
+  _prMap=L.map(el,{scrollWheelZoom:false,zoomSnap:.25}).setView([_OFFICE.lat,_OFFICE.lng],9);
+  _prSetTiles();
+  _prCircle=L.circle([_OFFICE.lat,_OFFICE.lng],{radius:r*1000,color:'#3B82F6',weight:1.5,dashArray:'6 6',fillColor:'#3B82F6',fillOpacity:.07}).addTo(_prMap);
+  L.circleMarker([_OFFICE.lat,_OFFICE.lng],{radius:7,color:'#fff',weight:2,fillColor:'#3B82F6',fillOpacity:1}).addTo(_prMap).bindTooltip(`<b>Office</b><br>${esc(_OFFICE.addr)}`,{direction:'top',offset:[0,-6]});
+  _prPins={};
+  d.opportunities.filter(o=>o.status!=='dismissed'&&o.lat!=null&&o.lng!=null).forEach(o=>{
+    const m=L.circleMarker([o.lat,o.lng],{radius:8,color:'#0B1220',weight:2,fillColor:PR_FIT_COL[o.fit]||'#64748B',fillOpacity:.95}).addTo(_prMap);
+    m.bindTooltip(`<b>${esc(o.name)}</b><br>${o.fit?o.fit+' fit · ':''}${_prKm(o)} km from office`,{direction:'top',offset:[0,-6]});
+    m.on('click',()=>_prGo('opps',o.id));
+    _prPins[o.id]={m,o};
+  });
+  _prRestyle(d);
+  _prMap.fitBounds(_prRadiusBounds(r),{padding:[14,14]});
+}
+function _prRestyle(d){
+  const r=d.profile.radius_km||100;
+  Object.values(_prPins).forEach(({m,o})=>{const inside=_prKm(o)<=r;m.setStyle({fillOpacity:inside?.95:.22,opacity:inside?1:.35});m.setRadius(inside?8:6);});
+  const b=_prBest(d),set=(id,h)=>{const e=document.getElementById(id);if(e)e.innerHTML=h;};
+  set('pr-rad-val',r+' km');set('pr-rad-title',r+' km');set('pr-rad-count',b.count);set('pr-best',b.rows);
+}
+window._prSetRadius=v=>{const d=_prGet();d.profile.radius_km=+v;if(_prCircle)_prCircle.setRadius(+v*1000);_prRestyle(d);};
+window._prSettleRadius=()=>{const d=_prGet();_prSave(d);if(_prMap)_prMap.flyToBounds(_prRadiusBounds(d.profile.radius_km),{padding:[14,14],duration:.6});};
+window._prSetMapStyle=s=>{_prMapStyle=s;_prSetTiles();document.querySelectorAll('#pr-mapseg button').forEach((b,i)=>b.classList.toggle('on',(i===0)===(s==='map')));};
+
+/* ---------- Opportunities ---------- */
+function _prOppFiltered(d){
+  const r=d.profile.radius_km||100,q=_prOppQ.trim().toLowerCase();
+  return d.opportunities.filter(o=>(_prOppStatus==='active'?o.status!=='dismissed':o.status===_prOppStatus)
+    &&(!_prInside||(_prKm(o)!=null&&_prKm(o)<=r))
+    &&(!q||[o.name,o.client,o.hc,o.location].some(x=>String(x||'').toLowerCase().includes(q))));
+}
+function _prOppListHTML(d,list){
+  if(!d.opportunities.length)return`<div class="pr-empty">No opportunities yet.<br>Add projects you hear about. Once AI search is connected, it will add new ones every week.<div style="margin-top:12px"><button class="btn btn-blue btn-sm" onclick="_prOppForm()">${icon('plus')} Add opportunity</button></div></div>`;
+  if(!list.length)return'<div class="pr-empty">Nothing matches these filters.</div>';
+  return list.map(o=>{const km=_prKm(o);return`<div class="pr-li ${o.id===_prOppSel?'sel':''}" onclick="_prOppSel='${o.id}';renderProspect()">
+    <div style="min-width:0"><div class="pr-li-name">${_prMark(o.label)}<span class="pr-ellipsis">${esc(o.name)}</span>${o.status==='new'?'<span class="pr-new">New</span>':''}</div>
+    <div class="pr-li-sub" style="margin-left:26px">${esc([o.client,_prShortLoc(o.location),km!=null?km+' km':''].filter(Boolean).join(' · '))||'No details yet'}</div></div>
+    <div class="pr-li-r">${_prFitPill(o.fit)}<div class="pr-sub" style="margin-top:4px">${esc(o.stage||'Stage not set')}</div></div></div>`;}).join('');
+}
+window._prRefreshOppList=()=>{const d=_prGet(),el=document.getElementById('pr-opp-list');if(el)el.innerHTML=_prOppListHTML(d,_prOppFiltered(d));};
+function _prOppsView(d,cos){
+  const r=d.profile.radius_km||100,n=s=>d.opportunities.filter(o=>s==='active'?o.status!=='dismissed':o.status===s).length,list=_prOppFiltered(d);
+  if(!list.some(o=>o.id===_prOppSel))_prOppSel=list[0]?.id||null;
+  return`<div class="pr-filters">
+      <div class="pr-seg">${[['active','Active'],['new','New'],['saved','Saved'],['dismissed','Dismissed']].map(([k,l])=>`<button class="${_prOppStatus===k?'on':''}" onclick="_prOppStatus='${k}';renderProspect()">${l} <span style="opacity:.6">${n(k)}</span></button>`).join('')}</div>
+      <input class="form-input" placeholder="Search projects, clients, contractors" value="${esc(_prOppQ)}" oninput="_prOppQ=this.value;_prRefreshOppList()">
+      <label class="pr-toggle"><input type="checkbox" ${_prInside?'checked':''} onchange="_prInside=this.checked;renderProspect()"> Inside ${r} km only</label>
+      <div class="pr-legend">${['verified','ai','lead'].map(k=>`<span>${_prMark(k)} ${PR_LBL[k][1].slice(2)}</span>`).join('')}</div>
+    </div>
+    <div class="pr-split">
+      <div class="card" style="padding:8px 18px" id="pr-opp-list">${_prOppListHTML(d,list)}</div>
+      <div>${_prOppDetail(d,cos,d.opportunities.find(o=>o.id===_prOppSel))}</div>
+    </div>`;
+}
+function _prOppDetail(d,cos,o){
+  if(!o)return`<div class="card"><div class="pr-empty">${d.opportunities.length?'Select an opportunity to see the details.':'Each opportunity shows its client, head contractor, stage, the packages that suit Astrea, why it fits, contacts, the next step and where it came from.'}</div></div>`;
+  const km=_prKm(o),src=o.sources||[],co=_prFindCo(cos,o.client),hc=_prFindCo(cos,o.hc);
+  const seen=new Set(),contacts=[co,hc].filter(Boolean).flatMap(c=>_prCoContacts(d,c).map(x=>({...x,company:c.name}))).filter(x=>!seen.has(x.id)&&seen.add(x.id));
+  const fus=d.followups.filter(f=>f.opp_id===o.id&&!f.done_at);
+  const kv=(k,v)=>`<div class="k">${k}</div><div class="v">${v||'<span class="pr-sub">—</span>'}</div>`;
+  return`<div class="card pr-sticky pr-view">
+    <div style="display:flex;justify-content:space-between;gap:12px;align-items:flex-start">
+      <div style="min-width:0"><div class="pr-h">${esc(o.name)}</div><div class="pr-sub" style="margin-top:3px">${esc(o.location||'No location')}${km!=null?` · ${km} km from office`:''}</div></div>
+      <div style="text-align:right;flex-shrink:0">${_prLbl(o.label)}<div class="pr-sub" style="margin-top:4px">${o.checked_at?'Checked '+fmtDate(o.checked_at):'Not checked yet'}</div></div>
+    </div>
+    <div class="pr-section">Project</div>
+    <div class="pr-kv">${kv('Client',esc(o.client)+(co?` <a class="pr-link" onclick="_prGo('cos','${co.id}')">Open company</a>`:''))}${kv('Head contractor',esc(o.hc)+(hc&&hc!==co?` <a class="pr-link" onclick="_prGo('cos','${hc.id}')">Open company</a>`:''))}${kv('Stage',esc(o.stage))}${kv('Value',esc(o.value))}</div>
+    <div class="pr-section">Packages for Astrea</div>
+    ${o.packages?.length?`<div class="pr-chips">${o.packages.map(p=>`<span class="pr-chip">${esc(p)}</span>`).join('')}</div>`:'<div class="pr-sub">None listed.</div>'}
+    <div class="pr-section">Why it fits</div>
+    ${o.fit||o.why?`<div class="pr-why"><div>${_prFitPill(o.fit)}</div>${o.why?`<div class="pr-why-t">${esc(o.why)}</div>`:''}</div>`:'<div class="pr-sub">Not assessed yet.</div>'}
+    <div class="pr-section">Contacts</div>
+    ${contacts.length?contacts.map(_prContactRow).join(''):`<div class="pr-sub">No contacts for ${esc(o.client||'this client')} yet. Add them on the company’s page. The app never guesses names or emails.</div>`}
+    <div class="pr-section">Next action</div>
+    <div class="pr-text">${o.next?esc(o.next):'<span class="pr-sub">Not set.</span>'}</div>
+    ${fus.length?`<div class="pr-section">Follow-ups</div>${fus.map(f=>_prFuRow(d,f,true)).join('')}`:''}
+    <div class="pr-section">Sources</div>
+    ${src.length?src.map(s=>`<div class="pr-src"><a href="${esc(_prSafeUrl(s.url))}" target="_blank" rel="noopener">${icon('link')} <span class="pr-ellipsis">${esc(s.title||_prDomain(s.url)||s.url)}</span></a><span class="pr-sub" style="white-space:nowrap">${esc(_prDomain(s.url))}</span></div>`).join(''):'<div class="pr-sub">No source added. Add the link where you found it so it can be checked.</div>'}
+    <div class="pr-actions">
+      <button class="btn ${o.status==='saved'?'btn-outline':'btn-blue'} btn-sm" onclick="_prOppToggleSave('${o.id}')">${icon('star')} ${o.status==='saved'?'Saved':'Save'}</button>
+      <select class="form-input pr-mini" onchange="_prOppSet('${o.id}','priority',this.value)">${['High','Medium','Low'].map(p=>`<option value="${p}"${(o.priority||'Medium')===p?' selected':''}>${p} priority</option>`).join('')}</select>
+      <select class="form-input pr-mini" onchange="_prOppSet('${o.id}','fit',this.value)"><option value="">Fit not set</option>${PR_FITS.map(f=>`<option value="${f}"${o.fit===f?' selected':''}>${f} fit</option>`).join('')}</select>
+      <button class="btn btn-outline btn-sm" onclick="_prOppForm('${o.id}')">${icon('edit')} Edit</button>
+      <button class="btn btn-outline btn-sm" onclick="_prFuForm({opp_id:'${o.id}'})">Set follow-up</button>
+    </div>
+    <div class="pr-actions" style="margin-top:8px;padding-top:0;border-top:none">
+      ${src.length?`<button class="btn btn-ghost btn-sm" onclick="_prOppChecked('${o.id}')">${icon('check')} Checked today</button>`:''}
+      <button class="btn btn-ghost btn-sm" onclick="_prOppToProject('${o.id}')">Invited? Create project</button>
+      ${_prAiBtn('Draft intro email')}
+      ${o.status==='dismissed'?`<button class="btn btn-ghost btn-sm" style="margin-left:auto" onclick="_prOppSet('${o.id}','status','new')">Restore</button>`:`<button class="btn btn-ghost btn-sm" style="color:var(--red);margin-left:auto" onclick="_prOppSet('${o.id}','status','dismissed')">Dismiss</button>`}
+      <button class="btn btn-ghost btn-sm" style="color:var(--red)" title="Delete opportunity" onclick="_prOppDelete('${o.id}')">${icon('trash')}</button>
+    </div>
+  </div>`;
+}
+window._prOppSet=(id,field,val)=>{const d=_prGet(),o=d.opportunities.find(x=>x.id===id);if(!o)return;o[field]=val;_prSave(d);if(field==='status')toast(val==='dismissed'?'Opportunity dismissed.':'Opportunity restored.','success');renderProspect();};
+window._prOppToggleSave=id=>{const d=_prGet(),o=d.opportunities.find(x=>x.id===id);if(!o)return;o.status=o.status==='saved'?'new':'saved';_prSave(d);renderProspect();};
+window._prOppChecked=id=>{
+  const d=_prGet(),o=d.opportunities.find(x=>x.id===id);if(!o)return;
+  if(!confirm('Have you checked the details against the source today? It will be marked Verified.'))return;
+  o.label='verified';o.checked_at=today();_prSave(d);toast('Marked as checked today.','success');renderProspect();
+};
+window._prOppDelete=id=>{
+  const d=_prGet(),o=d.opportunities.find(x=>x.id===id);if(!o||!confirm(`Delete “${o.name}”? This can’t be undone.`))return;
+  d.opportunities=d.opportunities.filter(x=>x.id!==id);d.followups=d.followups.filter(f=>f.opp_id!==id);
+  _prSave(d);toast('Opportunity deleted.','success');renderProspect();
+};
+// Opens the normal New Project form, pre-filled from the opportunity.
+window._prOppToProject=id=>{
+  const o=_prGet().opportunities.find(x=>x.id===id);if(!o)return;
+  showNewProjectModal();
+  setTimeout(()=>{
+    const set=(i,v)=>{const e=document.getElementById(i);if(e&&v)e.value=v;};
+    set('np-name',o.name);set('np-client',o.client);set('np-loc',o.location);
+    set('np-notes','From Prospect'+(o.sources?.[0]?.url?': '+o.sources[0].url:''));
+    if(o.lat!=null){_locPickerLat=o.lat;_locPickerLng=o.lng;_locUpdateCoords(o.lat,o.lng);}
+  },150);
+};
+window._prOppForm=id=>{
+  const d=_prGet(),o=id?d.opportunities.find(x=>x.id===id):null,v=o||{},src=(v.sources||[])[0]||{};
+  _prLoc=v.lat!=null?{lat:v.lat,lng:v.lng}:null;
+  const opt=(arr,cur,blank)=>(blank?`<option value="">${blank}</option>`:'')+arr.map(x=>`<option${x===cur?' selected':''}>${esc(x)}</option>`).join('');
+  showModal({title:o?'Edit opportunity':'Add opportunity',wide:true,body:`
+    <div class="form-group"><label class="form-label">Project name *</label><input class="form-input" id="pr-o-name" value="${esc(v.name||'')}" placeholder="e.g. Western Sydney road upgrade"></div>
+    <div class="form-group" style="position:relative"><label class="form-label">Location</label>
+      <input class="form-input" id="pr-o-loc" autocomplete="off" value="${esc(v.location||'')}" placeholder="Start typing a suburb or address" oninput="_prLocInput(this.value)" onblur="setTimeout(_prLocHide,180)">
+      <div id="pr-o-sug" class="pr-sug"></div>
+      <div class="form-hint" id="pr-o-loc-st">${v.lat!=null?`On the map · ${_prKm(v)} km from the office`:'Pick a suggestion to place it on the map.'}</div></div>
+    <div class="form-row"><div class="form-group"><label class="form-label">Client</label><input class="form-input" id="pr-o-client" value="${esc(v.client||'')}" placeholder="e.g. Sydney Water"></div>
+      <div class="form-group"><label class="form-label">Head contractor</label><input class="form-input" id="pr-o-hc" value="${esc(v.hc||'')}" placeholder="Name, or “Not yet appointed”"></div></div>
+    <div class="form-row"><div class="form-group"><label class="form-label">Stage</label><select class="form-input" id="pr-o-stage">${opt(PR_OPP_STAGES,v.stage,'Not known')}</select></div>
+      <div class="form-group"><label class="form-label">Value</label><input class="form-input" id="pr-o-value" value="${esc(v.value||'')}" placeholder="e.g. ~$1.2M drainage package"></div></div>
+    <div class="form-group"><label class="form-label">Packages that suit Astrea</label><input class="form-input" id="pr-o-pk" value="${esc((v.packages||[]).join(', '))}" placeholder="Separate with commas, e.g. Stormwater drainage, Pits, Earthworks"></div>
+    <div class="form-row"><div class="form-group"><label class="form-label">Fit</label><select class="form-input" id="pr-o-fit">${opt(PR_FITS,v.fit,'Not assessed')}</select></div>
+      <div class="form-group"><label class="form-label">Priority</label><select class="form-input" id="pr-o-pri">${opt(['High','Medium','Low'],v.priority||'Medium')}</select></div></div>
+    <div class="form-group"><label class="form-label">Why it fits</label><textarea class="form-input" id="pr-o-why" rows="2" placeholder="e.g. Drainage-only scope, close to the office, a client we've won with before">${esc(v.why||'')}</textarea></div>
+    <div class="form-group"><label class="form-label">Next action</label><textarea class="form-input" id="pr-o-next" rows="2" placeholder="e.g. Call procurement and ask to be added to the tender list">${esc(v.next||'')}</textarea></div>
+    <div class="form-row"><div class="form-group"><label class="form-label">Source link</label><input class="form-input" id="pr-o-url" value="${esc(src.url||'')}" placeholder="Where you found it, e.g. a tender notice"></div>
+      <div class="form-group"><label class="form-label">Source title</label><input class="form-input" id="pr-o-st" value="${esc(src.title||'')}" placeholder="e.g. Council media release"></div></div>
+    <label class="pr-check"><input type="checkbox" id="pr-o-ver" ${v.label==='verified'?'checked':''}> I’ve checked these details against the source</label>
+    <div class="form-hint">Ticked with a link = <b>Verified</b>. Otherwise it’s saved as an <b>Unverified lead</b>.</div>`,
+    actions:`<button class="btn btn-outline" data-action="close-modal">Cancel</button><button class="btn btn-blue" onclick="_prOppSave('${id||''}')">${o?'Save changes':'Add opportunity'}</button>`});
+};
+window._prOppSave=id=>{
+  const g=i=>(document.getElementById(i)?.value||'').trim();
+  const name=g('pr-o-name');if(!name){toast('Add the project name.','warning');return;}
+  const url=g('pr-o-url'),ver=!!document.getElementById('pr-o-ver')?.checked;
+  if(ver&&!url){toast('Add the source link to mark it Verified.','warning');return;}
+  const d=_prGet();let o=id?d.opportunities.find(x=>x.id===id):null;const isNew=!o;
+  if(!o){o={id:uid(),status:'new',created_at:new Date().toISOString()};d.opportunities.unshift(o);}
+  const more=(o.sources||[]).slice(1),wasVer=o.label==='verified';
+  Object.assign(o,{name,location:g('pr-o-loc'),lat:_prLoc?_prLoc.lat:null,lng:_prLoc?_prLoc.lng:null,client:g('pr-o-client'),hc:g('pr-o-hc'),
+    stage:g('pr-o-stage'),value:g('pr-o-value'),packages:g('pr-o-pk').split(',').map(s=>s.trim()).filter(Boolean),fit:g('pr-o-fit'),
+    priority:g('pr-o-pri')||'Medium',why:g('pr-o-why'),next:g('pr-o-next'),sources:url?[{url,title:g('pr-o-st')},...more]:more,
+    label:ver?'verified':'lead',checked_at:ver?(wasVer&&o.checked_at?o.checked_at:today()):null});
+  _prSave(d);closeModal();_prOppSel=o.id;if(_prView==='cos'||_prView==='assistant')_prView='opps';
+  toast(isNew?'Opportunity added.':'Opportunity updated.','success');renderProspect();
+};
+// Location search (OpenStreetMap Nominatim, same service as the project location picker).
+window._prLocHide=()=>{const b=document.getElementById('pr-o-sug');if(b)b.style.display='none';};
+window._prLocInput=v=>{
+  _prLoc=null;const st=document.getElementById('pr-o-loc-st');if(st)st.textContent='Pick a suggestion to place it on the map.';
+  clearTimeout(_prLocTimer);if(v.trim().length<3){_prLocHide();return;}
+  _prLocTimer=setTimeout(async()=>{
+    try{
+      const rs=await fetch(`https://nominatim.openstreetmap.org/search?q=${encodeURIComponent(v.trim())}&format=json&limit=5&countrycodes=au`,{headers:{'Accept-Language':'en-AU,en;q=0.8'}});
+      const data=await rs.json(),box=document.getElementById('pr-o-sug');if(!box)return;
+      box.innerHTML=data.length?data.map(x=>`<div class="loc-sug-item" onmousedown="event.preventDefault();_prLocPick(${+x.lat},${+x.lon},this.textContent)">${esc(x.display_name)}</div>`).join(''):'<div class="loc-sug-empty">No results found</div>';
+      box.style.display='block';
+    }catch(e){_prLocHide();}
+  },400);
+};
+window._prLocPick=(lat,lng,name)=>{
+  _prLoc={lat,lng};const inp=document.getElementById('pr-o-loc');if(inp)inp.value=name;_prLocHide();
+  const st=document.getElementById('pr-o-loc-st');if(st)st.textContent=`On the map · ${Math.round(_haversineKm(_OFFICE.lat,_OFFICE.lng,lat,lng))} km from the office`;
+};
+
+/* ---------- Companies ---------- */
+function _prCoFiltered(cos){
+  const q=_prNorm(_prCoQ);
+  return cos.filter(c=>(_prCoStage===null||c.stage===_prCoStage)&&(!q||_prKeys(c).some(k=>k.includes(q))))
+    .sort((a,b)=>(a.auto-b.auto)||String(b.lastProject||b.created_at||'').localeCompare(String(a.lastProject||a.created_at||'')));
+}
+function _prCoListHTML(cos){
+  const list=_prCoFiltered(cos);
+  if(!list.length)return`<div class="pr-empty">${cos.length?'No companies match.':'No companies yet. Clients from your Projects appear here automatically. Add the head contractors and developers you want to work with.'}</div>`;
+  return list.map(c=>`<div class="pr-li ${c.id===_prCoSel?'sel':''}" onclick="_prCoSel='${c.id}';renderProspect()">
+    <div style="display:flex;gap:12px;align-items:center;min-width:0">${_prLogo(c,34)}<div style="min-width:0"><div class="pr-li-name"><span class="pr-ellipsis">${esc(c.name)}</span>${c.dormant?'<span class="badge badge-amber">Dormant</span>':''}</div>
+    <div class="pr-li-sub">${esc(c.type||(c.projects.length?'Client':'Company'))}${c.projects.length?` · ${c.projects.length} tender${c.projects.length!==1?'s':''} · ${c.won} won`:''}</div></div></div>
+    <div class="pr-li-r">${_prStagePill(c.stage)}${c.auto?'<div class="pr-sub" style="margin-top:4px">From Projects</div>':''}</div></div>`).join('');
+}
+window._prRefreshCoList=()=>{const el=document.getElementById('pr-co-list');if(el)el.innerHTML=_prCoListHTML(_prCompanies(_prGet()));};
+function _prCosView(d,cos){
+  const list=_prCoFiltered(cos);if(!list.some(c=>c.id===_prCoSel))_prCoSel=list[0]?.id||null;
+  return`<div class="pr-stages">${PR_STAGES.map((s,i)=>`<button class="pr-stagechip ${_prCoStage===i?'on':''}" onclick="_prCoStage=${_prCoStage===i?'null':i};renderProspect()"><b>${cos.filter(c=>c.stage===i).length}</b> ${s}</button>`).join('')}
+      <input class="form-input" style="width:190px;margin-left:auto;padding:7px 11px;font-size:.8rem" placeholder="Search companies" value="${esc(_prCoQ)}" oninput="_prCoQ=this.value;_prRefreshCoList()">
+      <button class="btn btn-blue btn-sm" onclick="_prCoForm()">${icon('plus')} Add company</button></div>
+    <div class="pr-split">
+      <div class="card" style="padding:8px 18px" id="pr-co-list">${_prCoListHTML(cos)}</div>
+      <div>${_prCoDetail(d,cos.find(c=>c.id===_prCoSel))}</div>
+    </div>`;
+}
+function _prCoDetail(d,c){
+  if(!c)return'<div class="card"><div class="pr-empty">Select a company to see its contacts, tender history and activity.</div></div>';
+  const contacts=_prCoContacts(d,c),dom=_prDomain(c.website);
+  const acts=d.activities.filter(a=>a.company_id===c.id).sort((a,b)=>String(b.date).localeCompare(String(a.date)));
+  const fus=d.followups.filter(f=>f.company_id===c.id&&!f.done_at).sort((a,b)=>String(a.due).localeCompare(String(b.due)));
+  return`<div class="card pr-sticky pr-view">
+    <div style="display:flex;justify-content:space-between;gap:12px;align-items:flex-start">
+      <div style="display:flex;gap:14px;align-items:center;min-width:0">${_prLogo(c,46)}<div style="min-width:0"><div class="pr-h">${esc(c.name)}</div>
+        <div class="pr-sub" style="margin-top:3px">${esc(c.type||(c.projects.length?'Client':'Company'))} · ${dom?`<a class="pr-link" href="${esc(_prSafeUrl(c.website))}" target="_blank" rel="noopener">${esc(dom)}</a>`:'no website added'}</div>
+        ${c.aliases?.length?`<div class="pr-sub" style="margin-top:2px">Also known as ${c.aliases.map(esc).join(', ')}</div>`:''}</div></div>
+      <div style="display:flex;gap:6px;align-items:center;flex-shrink:0">${c.rel?`<span class="badge ${PR_REL_CLS[c.rel]||'badge-grey'}">${esc(c.rel)}</span>`:''}${c.dormant?'<span class="badge badge-amber">Dormant</span>':''}<button class="btn btn-ghost btn-sm" onclick="_prCoForm('${c.id}')">${icon('edit')} Edit</button></div>
+    </div>
+    <div class="pr-section" style="display:flex;justify-content:space-between;align-items:center">Stage
+      <select class="form-input pr-mini" onchange="_prCoSetStage('${c.id}',this.value)">${PR_STAGES.map((s,i)=>`<option value="${i}"${i===c.stage?' selected':''}${i<c.derived?' disabled':''}>${s}</option>`).join('')}</select></div>
+    <div class="pr-track">${PR_STAGES.map((s,i)=>`<div class="${i<c.stage?'done':i===c.stage?'on':''}" title="${s}"></div>`).join('')}</div>
+    ${c.derived?`<div class="pr-sub" style="margin-top:6px">At least “${PR_STAGES[c.derived]}” because of your Projects.</div>`:''}
+    <div class="pr-section">Follow-ups</div>
+    ${fus.length?fus.map(f=>_prFuRow(d,f,true)).join(''):'<div class="pr-sub">None set.</div>'}
+    <div class="pr-section">Contacts</div>
+    ${contacts.length?contacts.map(_prContactRow).join(''):'<div class="pr-sub">None yet.</div>'}
+    <div class="pr-section">Tender history · from Projects</div>
+    ${c.projects.length?c.projects.map(p=>`<div class="pr-li" onclick="navigate('project/${p.id}')"><div style="min-width:0"><div class="pr-li-name"><span class="pr-ellipsis">${esc(p.name)}</span></div><div class="pr-li-sub">${esc(p.package_number||'No package number')}${p.created_at?' · '+fmtDate(p.created_at):''}</div></div>
+      <div class="pr-li-r" style="display:flex;gap:10px;align-items:center">${statusBadge(p.status)}<span class="aud" style="color:var(--text);min-width:84px">${fmtAUD(p.awarded_value||p.estimated_value)}</span></div></div>`).join(''):'<div class="pr-sub">No tenders with this company yet.</div>'}
+    <div class="pr-section">Activity</div>
+    ${acts.length?acts.map(a=>`<div class="pr-act"><div class="pr-sub">${fmtDate(a.date)}<div style="margin-top:3px"><span class="badge badge-grey">${esc(a.type)}</span></div></div><div class="pr-text">${esc(a.text)}</div></div>`).join(''):'<div class="pr-sub">Nothing logged yet.</div>'}
+    <div class="pr-actions">
+      <button class="btn btn-blue btn-sm" onclick="_prActForm('${c.id}')">${icon('plus')} Log activity</button>
+      <button class="btn btn-outline btn-sm" onclick="_prContactForm('${c.id}')">Add contact</button>
+      <button class="btn btn-outline btn-sm" onclick="_prFuForm({company_id:'${c.id}'})">Set follow-up</button>
+      ${_prAiBtn('Research')}${_prAiBtn('Draft email')}
+      ${!c.auto?`<button class="btn btn-ghost btn-sm" style="color:var(--red);margin-left:auto" title="Remove from Prospect" onclick="_prCoDelete('${c.id}')">${icon('trash')}</button>`:''}
+    </div>
+  </div>`;
+}
+window._prCoSetStage=(id,v)=>{const d=_prGet(),c=_prEnsureCo(d,id);if(!c)return;c.stage=+v;_prSave(d);_prCoSel=c.id;renderProspect();};
+window._prCoDelete=id=>{
+  const d=_prGet(),c=d.companies.find(x=>x.id===id);if(!c)return;
+  if(!confirm(`Remove ${c.name} from Prospect? Its activity and follow-ups are removed too. Contacts stay in Contacts, and tenders stay in Projects.`))return;
+  d.companies=d.companies.filter(x=>x.id!==id);d.activities=d.activities.filter(a=>a.company_id!==id);d.followups=d.followups.filter(f=>f.company_id!==id);
+  _prSave(d);_prCoSel=null;toast('Company removed from Prospect.','success');renderProspect();
+};
+window._prCoForm=id=>{
+  const c=id?_prCompanies(_prGet()).find(x=>x.id===id):null,v=c||{};
+  showModal({title:c?'Edit company':'Add company',body:`
+    <div class="form-group"><label class="form-label">Company name *</label><input class="form-input" id="pr-c-name" value="${esc(v.name||'')}" placeholder="e.g. Sydney Water"></div>
+    <div class="form-group"><label class="form-label">Also known as</label><input class="form-input" id="pr-c-aka" value="${esc((v.aliases||[]).join(', '))}" placeholder="Other names used in Projects, separated by commas"><div class="form-hint">Used to match tenders in Projects, e.g. a trading name or a joint venture name.</div></div>
+    <div class="form-row"><div class="form-group"><label class="form-label">Type</label><select class="form-input" id="pr-c-type"><option value="">Not set</option>${PR_CO_TYPES.map(t=>`<option${v.type===t?' selected':''}>${t}</option>`).join('')}</select></div>
+      <div class="form-group"><label class="form-label">Relationship</label><select class="form-input" id="pr-c-rel">${PR_RELS.map(r=>`<option value="${r}"${(v.rel||'')===r?' selected':''}>${r||'Not set'}</option>`).join('')}</select></div></div>
+    <div class="form-group"><label class="form-label">Website</label><input class="form-input" id="pr-c-web" value="${esc(v.website||'')}" placeholder="e.g. sydneywater.com.au — the logo comes from here"></div>
+    <div class="form-group"><label class="form-label">Notes</label><textarea class="form-input" id="pr-c-notes" rows="2">${esc(v.notes||'')}</textarea></div>`,
+    actions:`<button class="btn btn-outline" data-action="close-modal">Cancel</button><button class="btn btn-blue" onclick="_prCoSave('${id||''}')">${c?'Save changes':'Add company'}</button>`});
+};
+window._prCoSave=id=>{
+  const g=i=>(document.getElementById(i)?.value||'').trim();
+  const name=g('pr-c-name');if(!name){toast('Add the company name.','warning');return;}
+  const d=_prGet();
+  if(d.companies.some(x=>x.id!==id&&_prNorm(x.name)===_prNorm(name))){toast(name+' is already in Companies.','warning');return;}
+  let c=id?_prEnsureCo(d,id):null;
+  if(!c){c={id:uid(),stage:null,created_at:new Date().toISOString()};d.companies.push(c);}
+  const before=c.name,aliases=g('pr-c-aka').split(',').map(s=>s.trim()).filter(Boolean);
+  // Keep the old name as an alias so tenders filed under it still match.
+  if(before&&_prNorm(before)!==_prNorm(name)&&!aliases.some(a=>_prNorm(a)===_prNorm(before)))aliases.push(before);
+  Object.assign(c,{name,aliases,type:g('pr-c-type'),rel:g('pr-c-rel'),website:g('pr-c-web'),notes:g('pr-c-notes')});
+  _prSave(d);closeModal();_prCoSel=c.id;_prView='cos';toast('Company saved.','success');renderProspect();
+};
+window._prContactForm=coId=>{
+  showModal({title:'Add contact',body:`
+    <div class="form-row"><div class="form-group"><label class="form-label">Name *</label><input class="form-input" id="pr-ct-name" placeholder="Full name"></div>
+      <div class="form-group"><label class="form-label">Role</label><input class="form-input" id="pr-ct-role" placeholder="e.g. Procurement Manager"></div></div>
+    <div class="form-row"><div class="form-group"><label class="form-label">Email</label><input class="form-input" id="pr-ct-email" type="email"></div>
+      <div class="form-group"><label class="form-label">Phone</label><input class="form-input" id="pr-ct-phone"></div></div>
+    <div class="form-row"><div class="form-group"><label class="form-label">How do you know these details?</label><select class="form-input" id="pr-ct-how"><option value="verified">I deal with them, or I’ve confirmed them</option><option value="lead">Found them, not confirmed yet</option></select></div>
+      <div class="form-group"><label class="form-label">Source</label><input class="form-input" id="pr-ct-src" placeholder="e.g. company website, tender documents"></div></div>
+    <div class="form-hint">The contact is also added to your Contacts list.</div>`,
+    actions:`<button class="btn btn-outline" data-action="close-modal">Cancel</button><button class="btn btn-blue" onclick="_prContactSave('${coId}')">Add contact</button>`});
+};
+window._prContactSave=coId=>{
+  const g=i=>(document.getElementById(i)?.value||'').trim();
+  const name=g('pr-ct-name'),email=g('pr-ct-email');
+  if(!name){toast('Add the person’s name.','warning');return;}
+  if(email&&!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)){toast('Check the email address.','warning');return;}
+  const d=_prGet(),c=_prEnsureCo(d,coId);if(!c)return;
+  const role=g('pr-ct-role'),how=g('pr-ct-how')==='lead'?'lead':'verified';
+  const ct={id:uid(),company_name:c.name,contact_person:name,contact_type:'client',trade_category:'other',email,phone:g('pr-ct-phone'),location:'',status:'active',notes:role?'Role: '+role:''};
+  DB.saveContacts([...DB.getContacts(),ct]);
+  d.contact_meta[ct.id]={role,label:how,source:g('pr-ct-src')||(how==='lead'?'Not confirmed yet':'Confirmed by you'),checked:today()};
+  _prSave(d);closeModal();_prCoSel=c.id;toast('Contact added — it’s in Contacts too.','success');renderProspect();
+};
+window._prActForm=coId=>{
+  showModal({title:'Log activity',body:`
+    <div class="form-row"><div class="form-group"><label class="form-label">Type</label><select class="form-input" id="pr-a-type">${PR_ACT_TYPES.map(t=>`<option>${t}</option>`).join('')}</select></div>
+      <div class="form-group"><label class="form-label">Date</label><input class="form-input" type="date" id="pr-a-date" value="${today()}"></div></div>
+    <div class="form-group"><label class="form-label">What happened *</label><textarea class="form-input" id="pr-a-text" rows="3" placeholder="e.g. Called procurement and sent our capability statement"></textarea></div>`,
+    actions:`<button class="btn btn-outline" data-action="close-modal">Cancel</button><button class="btn btn-blue" onclick="_prActSave('${coId}')">Log activity</button>`});
+};
+window._prActSave=coId=>{
+  const g=i=>(document.getElementById(i)?.value||'').trim();
+  const text=g('pr-a-text');if(!text){toast('Describe what happened.','warning');return;}
+  const d=_prGet(),c=_prEnsureCo(d,coId);if(!c)return;
+  const type=g('pr-a-type')||'Note';
+  d.activities.push({id:uid(),company_id:c.id,type,date:g('pr-a-date')||today(),text});_prBumpStage(c,type);
+  _prSave(d);closeModal();_prCoSel=c.id;toast('Activity logged.','success');renderProspect();
+};
+window._prFuForm=(pre={})=>{
+  const d=_prGet(),cos=_prCompanies(d).sort((a,b)=>a.name.localeCompare(b.name));
+  const in7=new Date();in7.setDate(in7.getDate()+7);
+  showModal({title:'New follow-up',body:`
+    <div class="form-group"><label class="form-label">What needs doing *</label><input class="form-input" id="pr-f-title" placeholder="e.g. Call procurement about the drainage package"></div>
+    <div class="form-row"><div class="form-group"><label class="form-label">Type</label><select class="form-input" id="pr-f-type">${PR_FU_TYPES.map(t=>`<option>${t}</option>`).join('')}</select></div>
+      <div class="form-group"><label class="form-label">Due *</label><input type="date" class="form-input" id="pr-f-due" value="${_localISO(in7)}"></div></div>
+    <div class="form-row"><div class="form-group"><label class="form-label">Company</label><select class="form-input" id="pr-f-co"><option value="">None</option>${cos.map(c=>`<option value="${c.id}"${pre.company_id===c.id?' selected':''}>${esc(c.name)}</option>`).join('')}</select></div>
+      <div class="form-group"><label class="form-label">Opportunity</label><select class="form-input" id="pr-f-opp"><option value="">None</option>${d.opportunities.filter(o=>o.status!=='dismissed'||o.id===pre.opp_id).map(o=>`<option value="${o.id}"${pre.opp_id===o.id?' selected':''}>${esc(o.name)}</option>`).join('')}</select></div></div>`,
+    actions:`<button class="btn btn-outline" data-action="close-modal">Cancel</button><button class="btn btn-blue" onclick="_prFuSave()">Add follow-up</button>`});
+};
+window._prFuSave=()=>{
+  const g=i=>(document.getElementById(i)?.value||'').trim();
+  const title=g('pr-f-title'),due=g('pr-f-due');if(!title||!due){toast('Add what needs doing and when.','warning');return;}
+  const d=_prGet();let coId=g('pr-f-co')||null;
+  if(coId){const c=_prEnsureCo(d,coId);coId=c?c.id:null;}
+  d.followups.push({id:uid(),title,type:g('pr-f-type')||'Call',due,company_id:coId,opp_id:g('pr-f-opp')||null,created_at:new Date().toISOString()});
+  _prSave(d);closeModal();toast('Follow-up added.','success');renderProspect();
+};
+// Marking a follow-up done also logs it as activity on the company.
+window._prFuDone=id=>{
+  const d=_prGet(),f=d.followups.find(x=>x.id===id);if(!f)return;
+  f.done_at=new Date().toISOString();
+  if(f.company_id){const type=['Call','Email','Meeting'].includes(f.type)?f.type:'Note',c=d.companies.find(x=>x.id===f.company_id);
+    d.activities.push({id:uid(),company_id:f.company_id,type,date:today(),text:'Done: '+f.title});if(c)_prBumpStage(c,type);}
+  _prSave(d);toast('Follow-up done.','success');renderProspect();
+};
+
+/* ---------- Assistant (switched off until AI search is connected) ---------- */
+function _prAssistantView(){
+  const prompts=['Find drainage work inside our radius','Which head contractors should we target?','Research a company','Draft an introduction email','Which past clients should we reconnect with?'];
+  return`<div class="pr-chat">
+    <div class="card"><div class="pr-cardtitle" style="margin-bottom:10px">What you’ll be able to ask</div>${prompts.map(p=>`<div class="pr-li" style="cursor:default"><div class="pr-li-name" style="font-weight:500">${esc(p)}</div></div>`).join('')}</div>
+    <div class="card">
+      <div class="pr-cardtitle" style="margin-bottom:10px">${CLAUDE_ICON_SVG}Assistant — connects next</div>
+      <div class="pr-text" style="color:var(--muted)">The assistant will research projects and companies, suggest who to target and draft introduction emails, using your company profile and your Projects.</div>
+      <div class="pr-text" style="color:var(--muted);margin-top:10px">Every answer will label each fact ${_prLbl('verified')} ${_prLbl('ai')} or ${_prLbl('lead')} and link its sources. It will never make up contacts, projects or contract awards, and it only drafts emails — you send them yourself.</div>
+      <div style="display:flex;gap:8px;margin-top:16px"><input class="form-input pr-off" placeholder="Ask about projects, contractors or your clients…" disabled><button class="btn btn-blue pr-off" disabled>${icon('send')}</button></div>
+    </div>
+  </div>`;
+}
+
+/* ---------- Company profile (side sheet) ---------- */
+const _prTypeLabel=k=>{const m={drainage:'Stormwater drainage',road:'Road works',sewer:'Sewer',water_main:'Water mains',earthworks:'Earthworks',culvert:'Culverts',structural:'Structural',electrical:'Electrical',mixed:'Mixed civil'};const s=m[k]||String(k).replace(/_/g,' ');return s.charAt(0).toUpperCase()+s.slice(1);};
+function _prAutoServices(){
+  const n={};DB.getProjects().filter(p=>p.lifecycle_status!=='deleted'&&p.project_type).forEach(p=>{n[p.project_type]=(n[p.project_type]||0)+(PR_WON.includes(p.status)?3:1);});
+  return Object.entries(n).sort((a,b)=>b[1]-a[1]).map(([k])=>_prTypeLabel(k));
+}
+function _prAutoPlant(){const seen=new Set();return DB.getRates().filter(r=>_getRateLc(r)==='active'&&PR_PLANT.has(r.category)&&r.description).map(r=>r.description.trim()).filter(x=>{const k=x.toLowerCase();if(seen.has(k))return false;seen.add(k);return true;}).slice(0,16);}
+function _prAutoCerts(){const t=today();return DB.getCompliance().filter(c=>c.status!=='archived'&&/^(Certification|Licence|Contractor Prequalification)/.test(c.category||'')&&(c.has_no_expiry||!c.expiry_date||c.expiry_date>=t)).map(c=>c.document_name).filter(Boolean);}
+function _prChipsHTML(k){return _prTmp[k].map((x,i)=>`<span class="pr-chip">${esc(x)}<button type="button" class="pr-chip-x" title="Remove" onclick="_prChipRm('${k}',${i})">×</button></span>`).join('')||'<span class="pr-sub">None yet.</span>';}
+const _prChipEditor=(k,ph)=>`<div class="pr-chips" id="pr-chips-${k}">${_prChipsHTML(k)}</div><input class="form-input" style="margin-top:8px" placeholder="${ph}" onkeydown="if(event.key==='Enter'){event.preventDefault();_prChipAdd('${k}',this.value);this.value='';}">`;
+window._prChipAdd=(k,v)=>{v=String(v||'').trim();if(!v||_prTmp[k].some(x=>x.toLowerCase()===v.toLowerCase()))return;_prTmp[k].push(v);const e=document.getElementById('pr-chips-'+k);if(e)e.innerHTML=_prChipsHTML(k);};
+window._prChipRm=(k,i)=>{_prTmp[k].splice(i,1);const e=document.getElementById('pr-chips-'+k);if(e)e.innerHTML=_prChipsHTML(k);};
+window._prOpenProfile=()=>{
+  const d=_prGet(),p=d.profile;
+  _prTmp={services:[...p.services],industries:[...p.industries],plant_extra:[...p.plant_extra]};
+  const sugg=_prAutoServices().filter(s=>!_prTmp.services.some(x=>x.toLowerCase()===s.toLowerCase()));
+  const plant=_prAutoPlant(),certs=_prAutoCerts();
+  const show=DB.getProjects().filter(x=>x.lifecycle_status!=='deleted'&&x.status==='completed').sort((a,b)=>(b.awarded_value||b.estimated_value||0)-(a.awarded_value||a.estimated_value||0));
+  const days=['Monday','Tuesday','Wednesday','Thursday','Friday','Saturday','Sunday'],times=['05:00','06:00','07:00','08:00','09:00'];
+  const fromApp='<span class="badge badge-blue" style="font-size:.6rem">From your app</span>';
+  const sec=(t,b,tag)=>`<div class="pr-psec"><div class="pr-psec-h">${t}${tag?fromApp:''}</div>${b}</div>`;
+  showSheet({title:'Company profile',body:`
+    <div class="pr-sub" style="margin-bottom:8px;line-height:1.5">What the AI will know about Astrea. It uses this to judge fit and write emails. Blue items come from your app.</div>
+    ${sec('About Astrea',`<textarea class="form-input" id="pr-p-about" rows="3" placeholder="One paragraph on who Astrea is and what you do best.">${esc(p.about)}</textarea>`)}
+    ${sec('Office &amp; service radius',`<div class="pr-kv"><div class="k">Office</div><div class="v">${esc(_OFFICE.addr)}</div></div><div class="form-group" style="margin:10px 0 0"><label class="form-label">Service radius (km)</label><input class="form-input" type="number" id="pr-p-radius" min="25" max="300" step="5" value="${p.radius_km}"></div>`,true)}
+    ${sec('Automatic search',`<label class="pr-check"><input type="checkbox" id="pr-p-auto" ${p.auto.enabled?'checked':''}> Search for new opportunities every week</label>
+      <div class="form-row" style="margin-top:10px"><div class="form-group"><label class="form-label">Day</label><select class="form-input" id="pr-p-day">${days.map(x=>`<option${x===p.auto.day?' selected':''}>${x}</option>`).join('')}</select></div>
+        <div class="form-group"><label class="form-label">Time</label><select class="form-input" id="pr-p-time">${times.map(x=>`<option value="${x}"${x===p.auto.time?' selected':''}>${_prTime(x)}</option>`).join('')}</select></div></div>
+      <div class="form-row"><div class="form-group"><label class="form-label">Max web searches per run</label><input class="form-input" type="number" id="pr-p-max" min="1" max="100" value="${esc(p.auto.max_searches)}"></div>
+        <div class="form-group"><label class="form-label">Monthly spend limit ($)</label><input class="form-input" type="number" id="pr-p-limit" min="0" value="${esc(p.auto.monthly_limit)}" placeholder="e.g. 20"></div></div>
+      <div class="pr-sub">Runs start once AI search is connected. Each run will also re-check your saved opportunities.</div>`)}
+    ${sec('Services &amp; work types',`${_prChipEditor('services','Add a service and press Enter')}${sugg.length?`<div class="pr-sub" style="margin:10px 0 6px">From your Projects, most won first:</div><div class="pr-chips">${sugg.map(s=>`<button type="button" class="pr-chip add" onclick="_prChipAdd('services',this.dataset.v);this.remove()" data-v="${esc(s)}">+ ${esc(s)}</button>`).join('')}</div>`:''}`)}
+    ${sec('Plant &amp; equipment',`${plant.length?`<div class="pr-chips">${plant.map(x=>`<span class="pr-chip auto">${esc(x)}</span>`).join('')}</div>`:'<div class="pr-sub">No plant in your Rate Library yet.</div>'}<div class="pr-sub" style="margin:10px 0 6px">Anything else:</div>${_prChipEditor('plant_extra','Add plant or equipment and press Enter')}`,true)}
+    ${sec('Certifications &amp; prequalifications',certs.length?`<div class="pr-chips">${certs.map(x=>`<span class="pr-chip auto">${esc(x)}</span>`).join('')}</div><div class="pr-sub" style="margin-top:8px">Current documents from Compliance. Expired ones are left out.</div>`:'<div class="pr-sub">No current certificates, licences or prequalifications in Compliance yet.</div>',true)}
+    ${sec('Preferred contract size',`<div class="form-row"><div class="form-group"><label class="form-label">Minimum ($)</label><input class="form-input" type="number" id="pr-p-min" min="0" value="${esc(p.min_value)}"></div><div class="form-group"><label class="form-label">Maximum ($)</label><input class="form-input" type="number" id="pr-p-maxv" min="0" value="${esc(p.max_value)}"></div></div>`)}
+    ${sec('Target industries',_prChipEditor('industries','e.g. Water utilities, Councils — press Enter'))}
+    ${sec('Showcase projects',show.length?`<div class="pr-sub" style="margin-bottom:6px">Completed projects the AI can mention in introduction emails. Untick any you don’t want named.</div>${show.map(x=>`<label class="pr-check"><input type="checkbox" class="pr-p-show" value="${x.id}" ${(p.showcase_hidden||[]).includes(x.id)?'':'checked'}> ${esc(x.name)}${x.awarded_value||x.estimated_value?' · '+fmtAUD(x.awarded_value||x.estimated_value):''}</label>`).join('')}`:'<div class="pr-sub">No completed projects yet.</div>',true)}`,
+    actions:`<button class="btn btn-outline" data-action="close-sheet">Cancel</button><button class="btn btn-blue" onclick="_prSaveProfile()">Save profile</button>`});
+};
+window._prSaveProfile=()=>{
+  const num=i=>{const v=parseFloat(document.getElementById(i)?.value);return Number.isFinite(v)?v:'';};
+  const r=num('pr-p-radius'),min=num('pr-p-min'),max=num('pr-p-maxv');
+  if(r===''||r<25||r>300){toast('Set a service radius between 25 and 300 km.','warning');return;}
+  if(min!==''&&max!==''&&min>max){toast('The minimum contract size is above the maximum.','warning');return;}
+  const d=_prGet(),p=d.profile;
+  p.about=(document.getElementById('pr-p-about')?.value||'').trim();p.radius_km=Math.round(r);p.min_value=min;p.max_value=max;
+  p.services=_prTmp.services;p.industries=_prTmp.industries;p.plant_extra=_prTmp.plant_extra;
+  p.auto={enabled:!!document.getElementById('pr-p-auto')?.checked,day:document.getElementById('pr-p-day')?.value||'Monday',time:document.getElementById('pr-p-time')?.value||'06:00',
+    max_searches:Math.min(100,Math.max(1,Math.round(num('pr-p-max')||20))),monthly_limit:num('pr-p-limit')};
+  p.showcase_hidden=[...document.querySelectorAll('.pr-p-show')].filter(x=>!x.checked).map(x=>x.value);
+  _prSave(d);closeSheet();toast('Company profile saved.','success');renderProspect();
+};
+
+/* ================================================================
    COMPLIANCE TRACKER
 ================================================================ */
 const COMP_CATS=[
@@ -12681,6 +13408,7 @@ function renderPage(page,params){
     'rate-library':renderRateLibrary,'supplier-rates':renderCatalogue,
     productivity:renderProductivity,
     quotes:renderQuotes,
+    prospect:renderProspect,
     financial:renderFinancial,
     contacts:renderContacts,
     risks:renderRisks,
