@@ -739,8 +739,15 @@ select.tr-in{text-align:left;cursor:pointer;-webkit-appearance:none;appearance:n
 .pr-radius{display:flex;align-items:center;gap:12px;margin-top:12px;font-size:.78rem;color:var(--muted);flex-wrap:wrap}
 .pr-radius input[type=range]{flex:1;max-width:260px;accent-color:var(--blue)}
 .pr-radius b{color:var(--text);min-width:56px}
-.pr-keys{margin-left:auto;display:flex;gap:12px;font-size:.72rem;color:var(--muted2)}
+.pr-keys{margin-left:auto;display:flex;gap:6px 12px;flex-wrap:wrap;font-size:.72rem;color:var(--muted2)}
+.pr-keys>span{display:inline-flex;align-items:center;gap:5px;white-space:nowrap}
 .pr-dot{display:inline-block;width:9px;height:9px;border-radius:50%;flex-shrink:0}
+.pr-dot-none{background:#0B1220;box-shadow:inset 0 0 0 2px #94A3B8}
+.pr-office{background:none;border:none}
+.pr-office i,.pr-office-key{display:block;width:11px;height:11px;margin:2.5px;background:#fff;border:2.5px solid #0B1220;border-radius:2px;transform:rotate(45deg);box-shadow:0 0 0 1.5px rgba(255,255,255,.85);box-sizing:border-box}
+.pr-office-key{display:inline-block;width:9px;height:9px;margin:0 1px;border-width:2px}
+.pr-legend{display:flex;align-items:center;gap:8px 10px;flex-wrap:wrap;margin-top:10px;font-size:.74rem;color:var(--muted)}
+.pr-seg.pr-seg-sm button{padding:3px 10px;font-size:.72rem}
 .pr-li{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:10px;margin:0 -10px;border-radius:9px;cursor:pointer;transition:background .15s ease}
 .pr-li:hover{background:rgba(255,255,255,.035)}
 .pr-li+.pr-li{border-top:1px solid rgba(255,255,255,.04)}
@@ -11908,6 +11915,13 @@ const PR_OPP_STAGES=['Concept','Planning','Approved','Open tender','Awarded to h
 const PR_FITS=['Strong','Good','Moderate','Low'];
 const PR_FIT_COL={Strong:'#10B981',Good:'#3B82F6',Moderate:'#F59E0B',Low:'#64748B'};
 const PR_FIT_CLS={Strong:'badge-green',Good:'badge-blue',Moderate:'badge-amber',Low:'badge-grey'};
+// What the map pins are coloured by. Size and Builder come from facts (the Planning Portal record, your Projects and
+// Companies); Fit needs a rating, from the AI once it's connected or set on the job. Size is one blue ramp, lighter as jobs
+// get bigger; the three Builder colours stay apart for colour-blind readers. Both checked against the dark map (Dec 2026).
+const PR_PIN_MODES=[['size','Size'],['builder','Builder'],['fit','Fit']];
+const PR_SIZE_BANDS=[[50e6,'$50M+','#cce3fd'],[25e6,'$25–50M','#84b9f3'],[10e6,'$10–25M','#338ced'],[0,'Under $10M','#1b64be']];
+const PR_BUILDER_KEYS=[['client','Your client','#00a888'],['listed','In your companies','#338ced'],['new','New to you','#e76624']];
+const PR_PIN_NONE={size:'No value given',builder:'Builder not named',fit:'Not rated'};
 const PR_CO_TYPES=['Head contractor','Council','Developer','Utility','Government agency','Consultant','Other'];
 const PR_RELS=['','New','Warm','Strong','Cold'];
 const PR_REL_CLS={New:'badge-grey',Warm:'badge-blue',Strong:'badge-green',Cold:'badge-amber'};
@@ -11918,7 +11932,8 @@ const PR_OPEN=['estimating','submitted','awaiting_decision'];
 const PR_PLANT=new Set(['excavators','loaders_skid_steers','rollers_compaction','trucks_tippers','dumpers','water_carts','vac_trucks','attachments','small_plant']);
 const PR_LBL={verified:['badge-green','✓ Verified','✓','Checked against a source'],ai:['badge-purple','✦ AI recommendation','✦','The AI’s suggestion, not a fact'],lead:['badge-amber','? Unverified lead','?','Not confirmed — check before acting']};
 let _prView='overview',_prLastView=null,_prOppSel=null,_prOppStatus='active',_prInside=false,_prOppQ='',_prCoSel=null,_prCoStage=null,_prCoQ='',_prCoMode='list',_prComSel=null;
-let _prMap=null,_prCircle=null,_prTiles=null,_prPins={},_prMapStyle='map',_prLoc=null,_prLocTimer=null,_prTmp=null;
+let _prMap=null,_prCircle=null,_prTiles=null,_prPins={},_prMapStyle='map',_prLoc=null,_prLocTimer=null,_prTmp=null,_prPinPick=null;
+try{_prPinPick=localStorage.getItem('ap_pr_pin');}catch(e){}
 let _prFeedBusy=false,_prFeedTried=false,_prFeedErr=null;
 // NSW Planning Portal open data (Creative Commons Attribution), read through the "prospect-feeds" Edge Function.
 const PR_FEED_SRC={cc:'https://www.planningportal.nsw.gov.au/opendata/dataset/online-pcc-data-api',da:'https://www.planningportal.nsw.gov.au/opendata/dataset/online-da-data-api'};
@@ -12294,19 +12309,38 @@ window._prGo=(v,id)=>{
 };
 
 /* ---------- Overview ---------- */
-function _prBest(d){
-  const r=d.profile.radius_km||100,all=d.opportunities.filter(o=>o.status!=='dismissed'),located=all.filter(o=>_prKm(o)!=null);
-  // Rated ones first, then the closest.
-  const inside=located.filter(o=>_prKm(o)<=r).sort((a,b)=>((a.fit?PR_FITS.indexOf(a.fit):4)-(b.fit?PR_FITS.indexOf(b.fit):4))||(_prKm(a)-_prKm(b)));
+// The colour mode the map is in: the one picked on this device, otherwise Fit once any job is rated, otherwise Size.
+const _prPinMode=d=>PR_PIN_MODES.some(m=>m[0]===_prPinPick)?_prPinPick:d.opportunities.some(o=>o.fit&&o.status!=='dismissed')?'fit':'size';
+// A job's pin colour in that mode, and its rank (0 first). No colour (a hollow ring) when there's nothing to go on.
+function _prPinInfo(o,mode,cos){
+  if(mode==='size'){const c=+o.cost||0,b=c>0?PR_SIZE_BANDS.find(x=>c>=x[0]):null;return b?{col:b[2],rank:PR_SIZE_BANDS.indexOf(b)}:{rank:9};}
+  if(mode==='builder'){if(!o.hc)return{rank:9};const co=_prFindCo(cos,o.hc),i=co?(co.projects.length?0:1):2;return{col:PR_BUILDER_KEYS[i][2],rank:i};}
+  return o.fit?{col:PR_FIT_COL[o.fit],rank:PR_FITS.indexOf(o.fit)}:{rank:9};
+}
+// Best first: by rank, then the biggest job (Size, Builder) or the closest (Fit).
+const _prPinOrder=(mode,info)=>(a,b)=>(info.get(a).rank-info.get(b).rank)||(mode==='fit'?_prKm(a)-_prKm(b):(+b.cost||0)-(+a.cost||0))||(_prKm(a)-_prKm(b));
+const _prPinDot=i=>i&&i.col?`<span class="pr-dot" style="background:${i.col}"></span>`:'<span class="pr-dot pr-dot-none"></span>';
+const _prPinStyle=(i,inside)=>({radius:inside?8:6,weight:2,color:i.col?'#0B1220':'#94A3B8',fillColor:i.col||'#0B1220',fillOpacity:inside?.95:.22,opacity:inside?1:.35});
+function _prKeysHTML(d,mode,cos){
+  const keys=mode==='size'?PR_SIZE_BANDS.slice().reverse().map(b=>[b[1],b[2]]):mode==='builder'?PR_BUILDER_KEYS.map(b=>[b[1],b[2]]):PR_FITS.map(f=>[f,PR_FIT_COL[f]]);
+  const none=d.opportunities.some(o=>o.status!=='dismissed'&&_prKm(o)!=null&&!_prPinInfo(o,mode,cos).col);
+  return keys.map(([l,c])=>`<span>${_prPinDot({col:c})} ${esc(l)}</span>`).join('')+(none?`<span>${_prPinDot(null)} ${PR_PIN_NONE[mode]}</span>`:'')+'<span><span class="pr-office-key"></span> Office</span>';
+}
+function _prBest(d,cos){
+  const r=d.profile.radius_km||100,mode=_prPinMode(d),all=d.opportunities.filter(o=>o.status!=='dismissed'),located=all.filter(o=>_prKm(o)!=null);
+  if(mode==='builder'&&!cos)cos=_prCompanies(d);
+  const info=new Map(located.map(o=>[o,_prPinInfo(o,mode,cos)]));
+  const inside=located.filter(o=>_prKm(o)<=r).sort(_prPinOrder(mode,info));
   const noLoc=all.length-located.length;
+  const how=mode==='size'?'Biggest first':mode==='builder'?'Your clients first':inside.some(o=>o.fit)?'Best fit first':'None rated yet, so nearest first';
   const rows=!all.length
     ?`<div class="pr-empty">No opportunities yet.<br>Find opportunities checks the NSW Planning Portal for jobs near you.<div style="margin-top:12px;display:flex;gap:8px;justify-content:center;flex-wrap:wrap"><button class="btn btn-blue btn-sm" onclick="_prRunFeeds()">${icon('refresh')} Find opportunities</button><button class="btn btn-outline btn-sm" onclick="_prOppForm()">${icon('plus')} Add opportunity</button></div></div>`
     :!inside.length?'<div class="pr-empty">None inside this radius.</div>'
     :inside.slice(0,6).map(o=>`<div class="pr-li" onclick="_prGo('opps','${o.id}')">
-        <div style="min-width:0"><div class="pr-li-name"><span class="pr-dot" style="background:${PR_FIT_COL[o.fit]||'#64748B'}"></span><span class="pr-ellipsis">${esc(o.name)}</span></div>
+        <div style="min-width:0"><div class="pr-li-name">${_prPinDot(info.get(o))}<span class="pr-ellipsis">${esc(o.name)}</span></div>
         <div class="pr-li-sub" style="margin-left:17px">${esc((o.src?[o.hc||'Builder not named yet',_prKm(o)+' km']:[_prShortLoc(o.location),_prKm(o)+' km',o.stage]).filter(Boolean).join(' · '))}</div></div>
-        <div class="pr-li-r">${o.fit?`<span style="color:${PR_FIT_COL[o.fit]};font-weight:600">${o.fit}</span>`:o.cost?`<span class="pr-val">${_prMoney(o.cost)}</span>`:'<span class="pr-sub">Fit not set</span>'}</div></div>`).join('');
-  return{rows,count:`${inside.length} inside · ${located.length-inside.length} outside${noLoc?` · ${noLoc} without a location`:''}`};
+        <div class="pr-li-r">${mode==='fit'&&o.fit?`<span style="color:${PR_FIT_COL[o.fit]};font-weight:600">${o.fit}</span>`:o.cost?`<span class="pr-val">${_prMoney(o.cost)}</span>`:`<span class="pr-sub">${mode==='fit'?'Fit not set':'No value'}</span>`}</div></div>`).join('');
+  return{rows,count:`${how} · ${inside.length} inside · ${located.length-inside.length} outside${noLoc?` · ${noLoc} without a location`:''}`};
 }
 function _prFuRow(d,f,inCompany){
   const n=daysUntil(f.due),opp=f.opp_id?d.opportunities.find(o=>o.id===f.opp_id):null,co=f.company_id?d.companies.find(c=>c.id===f.company_id):null;
@@ -12319,7 +12353,7 @@ function _prOverview(d,cos){
   const opps=d.opportunities.filter(o=>o.status!=='dismissed');
   const fus=d.followups.filter(f=>!f.done_at).sort((a,b)=>String(a.due||'9').localeCompare(String(b.due||'9')));
   const due=fus.filter(f=>{const n=daysUntil(f.due);return n!=null&&n<=0;}).length,week=fus.filter(f=>{const n=daysUntil(f.due);return n>0&&n<=7;}).length;
-  const r=d.profile.radius_km||100,b=_prBest(d);
+  const r=d.profile.radius_km||100,b=_prBest(d,cos),mode=_prPinMode(d);
   const dormant=cos.filter(c=>c.dormant).sort((a,b2)=>b2.months-a.months).slice(0,5);
   return`
   <div class="pr-stats">
@@ -12332,11 +12366,12 @@ function _prOverview(d,cos){
       <div class="pr-cardhead"><div><div class="pr-cardtitle">Service area</div><div class="pr-sub">Opportunities around the office in North Ryde</div></div>
         <div class="pr-seg" id="pr-mapseg"><button class="${_prMapStyle==='map'?'on':''}" onclick="_prSetMapStyle('map')">Map</button><button class="${_prMapStyle==='sat'?'on':''}" onclick="_prSetMapStyle('sat')">Satellite</button></div></div>
       <div id="pr-map"></div>
-      <div class="pr-radius"><span>Radius</span><input type="range" min="25" max="300" step="5" value="${r}" oninput="_prSetRadius(this.value)" onchange="_prSettleRadius()"><b id="pr-rad-val">${r} km</b>
-        <div class="pr-keys">${PR_FITS.map(f=>`<span><span class="pr-dot" style="background:${PR_FIT_COL[f]}"></span> ${f}</span>`).join('')}</div></div>
+      <div class="pr-radius"><span>Radius</span><input type="range" min="25" max="300" step="5" value="${r}" oninput="_prSetRadius(this.value)" onchange="_prSettleRadius()"><b id="pr-rad-val">${r} km</b></div>
+      <div class="pr-legend"><span>Colour by</span><div class="pr-seg pr-seg-sm" id="pr-pinseg">${PR_PIN_MODES.map(([k,l])=>`<button data-m="${k}" class="${mode===k?'on':''}" onclick="_prSetPinMode('${k}')">${l}</button>`).join('')}</div>
+        <div class="pr-keys" id="pr-keys">${_prKeysHTML(d,mode,cos)}</div></div>
     </div>
     <div class="card">
-      <div class="pr-cardhead"><div><div class="pr-cardtitle">Best fits inside <span id="pr-rad-title" style="margin-left:4px">${r} km</span></div><div class="pr-sub" id="pr-rad-count">${b.count}</div></div></div>
+      <div class="pr-cardhead"><div><div class="pr-cardtitle">Top jobs inside <span id="pr-rad-title" style="margin-left:4px">${r} km</span></div><div class="pr-sub" id="pr-rad-count">${b.count}</div></div></div>
       <div id="pr-best">${b.rows}</div>
     </div>
   </div>
@@ -12364,11 +12399,13 @@ function _prInitMap(d){
   _prMap=L.map(el,{scrollWheelZoom:false,zoomSnap:.25}).setView([_OFFICE.lat,_OFFICE.lng],9);
   _prSetTiles();
   _prCircle=L.circle([_OFFICE.lat,_OFFICE.lng],{radius:r*1000,color:'#3B82F6',weight:1.5,dashArray:'6 6',fillColor:'#3B82F6',fillOpacity:.07}).addTo(_prMap);
-  L.circleMarker([_OFFICE.lat,_OFFICE.lng],{radius:7,color:'#fff',weight:2,fillColor:'#3B82F6',fillOpacity:1}).addTo(_prMap).bindTooltip(`<b>Office</b><br>${esc(_OFFICE.addr)}`,{direction:'top',offset:[0,-6]});
-  _prPins={};
+  // A diamond, so the office never reads as one of the (round) job pins.
+  L.marker([_OFFICE.lat,_OFFICE.lng],{icon:L.divIcon({className:'pr-office',html:'<i></i>',iconSize:[16,16]}),keyboard:false,zIndexOffset:1000}).addTo(_prMap).bindTooltip(`<b>Office</b><br>${esc(_OFFICE.addr)}`,{direction:'top',offset:[0,-8]});
+  _prPins={};const cos=_prCompanies(d);
   d.opportunities.filter(o=>o.status!=='dismissed'&&o.lat!=null&&o.lng!=null).forEach(o=>{
-    const m=L.circleMarker([o.lat,o.lng],{radius:8,color:'#0B1220',weight:2,fillColor:PR_FIT_COL[o.fit]||'#64748B',fillOpacity:.95}).addTo(_prMap);
-    m.bindTooltip(`<b>${esc(o.name)}</b><br>${o.hc?esc(o.hc)+'<br>':''}${o.fit?o.fit+' fit · ':''}${o.cost?_prMoney(o.cost)+' · ':''}${_prKm(o)} km from office`,{direction:'top',offset:[0,-6]});
+    const m=L.circleMarker([o.lat,o.lng],{radius:8,weight:2}).addTo(_prMap),co=o.hc?_prFindCo(cos,o.hc):null;
+    const rel=co?(co.projects.length?' · your client':' · in your companies'):'';
+    m.bindTooltip(`<b>${esc(o.name)}</b><br>${o.hc?esc(o.hc)+rel+'<br>':''}${o.fit?o.fit+' fit · ':''}${o.cost?_prMoney(o.cost)+' · ':''}${_prKm(o)} km from office`,{direction:'top',offset:[0,-6]});
     m.on('click',()=>_prGo('opps',o.id));
     _prPins[o.id]={m,o};
   });
@@ -12377,11 +12414,20 @@ function _prInitMap(d){
   _prMap.fitBounds(_prRadiusBounds(r),{padding:[14,14],animate:false});
 }
 function _prRestyle(d){
-  const r=d.profile.radius_km||100;
-  Object.values(_prPins).forEach(({m,o})=>{const inside=_prKm(o)<=r;m.setStyle({fillOpacity:inside?.95:.22,opacity:inside?1:.35});m.setRadius(inside?8:6);});
-  const b=_prBest(d),set=(id,h)=>{const e=document.getElementById(id);if(e)e.innerHTML=h;};
-  set('pr-rad-val',r+' km');set('pr-rad-title',r+' km');set('pr-rad-count',b.count);set('pr-best',b.rows);
+  const r=d.profile.radius_km||100,mode=_prPinMode(d),cos=mode==='builder'?_prCompanies(d):null,pins=Object.values(_prPins);
+  const info=new Map(pins.map(({o})=>[o,_prPinInfo(o,mode,cos)]));
+  pins.forEach(({m,o})=>m.setStyle(_prPinStyle(info.get(o),_prKm(o)<=r)));
+  // Draw the best on top where pins overlap: outside the radius first, then inside from last to first.
+  const order=_prPinOrder(mode,info);
+  pins.slice().sort((a,b)=>((_prKm(b.o)<=r)-(_prKm(a.o)<=r))||order(a.o,b.o)).reverse().forEach(({m})=>m.bringToFront());
+  const b=_prBest(d,cos),set=(id,h)=>{const e=document.getElementById(id);if(e)e.innerHTML=h;};
+  set('pr-rad-val',r+' km');set('pr-rad-title',r+' km');set('pr-rad-count',b.count);set('pr-best',b.rows);set('pr-keys',_prKeysHTML(d,mode,cos));
 }
+window._prSetPinMode=k=>{
+  _prPinPick=k;try{localStorage.setItem('ap_pr_pin',k);}catch(e){}
+  document.querySelectorAll('#pr-pinseg button').forEach(b=>b.classList.toggle('on',b.dataset.m===k));
+  _prRestyle(_prGet());
+};
 window._prSetRadius=v=>{const d=_prGet();d.profile.radius_km=+v;if(_prCircle)_prCircle.setRadius(+v*1000);_prRestyle(d);};
 window._prSettleRadius=()=>{const d=_prGet();_prSave(d);if(_prMap)_prMap.flyToBounds(_prRadiusBounds(d.profile.radius_km),{padding:[14,14],duration:.6});};
 window._prSetMapStyle=s=>{_prMapStyle=s;_prSetTiles();document.querySelectorAll('#pr-mapseg button').forEach((b,i)=>b.classList.toggle('on',(i===0)===(s==='map')));};
