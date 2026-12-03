@@ -280,7 +280,8 @@ table tbody tr[onclick]:not(:has(.tbl-actions)):not(:has(td>button)):hover td:la
 .filter-bar{display:flex;gap:8px;margin-bottom:18px;flex-wrap:wrap;align-items:center}
 .filter-bar .form-input{width:auto;padding:7px 10px}
 /* PROJECT LIFECYCLE TABS */
-.proj-tabs{display:inline-flex;background:rgba(10,14,26,.7);border:1px solid rgba(255,255,255,.06);border-radius:9px;padding:3px;gap:1px}
+.proj-tabs{display:inline-flex;background:rgba(10,14,26,.7);border:1px solid rgba(255,255,255,.06);border-radius:9px;padding:3px;gap:1px;max-width:100%;box-sizing:border-box;overflow-x:auto;scrollbar-width:none}
+.proj-tabs::-webkit-scrollbar{display:none}
 .proj-tab{font-size:.79rem;padding:5px 14px;border-radius:6px;border:none;cursor:pointer;transition:all .15s ease;font-family:inherit;background:transparent;color:var(--muted);font-weight:400;white-space:nowrap}
 .proj-tab:hover{color:var(--text)}
 .proj-tab.active{background:rgba(30,41,59,.95);color:var(--text);font-weight:500}
@@ -754,6 +755,14 @@ html:has(#pr-mapcard.pr-full){overflow:hidden}
 .pr-office{background:none;border:none}
 .pr-office i,.pr-office-key{display:block;width:11px;height:11px;margin:2.5px;background:#fff;border:2.5px solid #0B1220;border-radius:2px;transform:rotate(45deg);box-shadow:0 0 0 1.5px rgba(255,255,255,.85);box-sizing:border-box}
 .pr-office-key{display:inline-block;width:9px;height:9px;margin:0 1px;border-width:2px}
+/* Logo pins (zoomed in close): the logo inside a ring in the pin's colour. Leaflet's own image rules are overridden. */
+.pr-lpin{background:none;border:none;transition:opacity .15s ease}
+.pr-lpin-in{width:38px;height:38px;box-sizing:border-box;border:3px solid var(--ring,#94A3B8);border-radius:12px;background:#0B1220;display:flex;align-items:center;justify-content:center;box-shadow:0 2px 8px rgba(0,0,0,.55);cursor:pointer}
+.pr-lpin.none .pr-lpin-in{border-style:dashed}
+.pr-lpin.out{opacity:.45}
+.pr-lpin:hover{opacity:1}
+.pr-lpin .pr-logo{border-radius:8px;box-shadow:none}
+#pr-map .pr-lpin .pr-logo img{width:100%;height:100%;padding:12%;box-sizing:border-box}
 .pr-legend{display:flex;align-items:center;gap:8px 10px;flex-wrap:wrap;margin-top:10px;font-size:.74rem;color:var(--muted)}
 .pr-seg.pr-seg-sm button{padding:3px 10px;font-size:.72rem}
 .pr-li{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:10px;margin:0 -10px;border-radius:9px;cursor:pointer;transition:background .15s ease}
@@ -818,6 +827,7 @@ html:has(#pr-mapcard.pr-full){overflow:hidden}
 .pr-logo{display:inline-flex;align-items:center;justify-content:center;flex-shrink:0;border-radius:9px;overflow:hidden;background:#fff;box-shadow:0 0 0 1px rgba(255,255,255,.08)}
 .pr-logo img{width:100%;height:100%;object-fit:contain;padding:14%;box-sizing:border-box;display:block}
 .pr-logo.mono{color:#fff;font-weight:700;letter-spacing:.02em;box-shadow:inset 0 0 0 1px rgba(255,255,255,.12)}
+.pr-logo.pr-logo-none{background:transparent;box-shadow:none;border:1.5px dashed rgba(148,163,184,.45);box-sizing:border-box}
 .pr-lcheck{margin-top:12px;padding:8px 10px;border:1px dashed var(--border);border-radius:8px;display:flex;gap:8px 12px;align-items:center;justify-content:space-between;flex-wrap:wrap;font-size:.76rem;line-height:1.45;color:var(--muted)}
 .pr-lcheck button{background:none;border:1px solid var(--border);color:var(--text);border-radius:6px;padding:1px 10px;font:inherit;cursor:pointer}
 .pr-lcheck button:hover{border-color:var(--blue);color:var(--blue)}
@@ -833,7 +843,9 @@ html:has(#pr-mapcard.pr-full){overflow:hidden}
 .pr-spin{display:inline-block;width:12px;height:12px;border:2px solid currentColor;border-right-color:transparent;border-radius:50%;animation:spin .8s linear infinite;flex-shrink:0}
 .pr-stagechip.near b{color:#93C5FD}
 .pr-note{font-size:.8rem;color:#93C5FD;background:rgba(59,130,246,.08);border:1px solid rgba(59,130,246,.25);border-radius:8px;padding:8px 10px;margin-bottom:8px;display:flex;gap:6px;align-items:center}
-@media (max-width:1150px){.pr-main,.pr-split,.pr-chat,.pr-two{grid-template-columns:1fr}.pr-stats{grid-template-columns:1fr}.pr-sticky{position:static}.pr-legend{margin-left:0}#pr-opp-list,#pr-co-list{max-height:60vh;overflow-y:auto}}
+@media (max-width:1150px){.pr-main,.pr-split,.pr-chat,.pr-two{grid-template-columns:minmax(0,1fr)}.pr-stats{grid-template-columns:minmax(0,1fr)}.pr-sticky{position:static}.pr-legend{margin-left:0}#pr-opp-list,#pr-co-list{max-height:60vh;overflow-y:auto}}
+/* Phones: the list keeps the job's name and value; its stage is on the job's page. */
+@media (max-width:600px){#pr-opp-list .pr-li-r .pr-sub{display:none}#pr-opp-list .pr-li{gap:8px}#pr-opp-list .pr-li-sub{margin-left:0!important}}
 
 /* COMPLIANCE TRACKER */
 .comp-stats{display:grid;grid-template-columns:repeat(4,1fr);gap:12px}
@@ -12373,7 +12385,7 @@ function _prOverview(d,cos){
   </div>
   <div class="pr-main">
     <div class="card" id="pr-mapcard">
-      <div class="pr-cardhead"><div><div class="pr-cardtitle">Service area</div><div class="pr-sub">Opportunities around the office in North Ryde</div></div>
+      <div class="pr-cardhead"><div><div class="pr-cardtitle">Service area</div><div class="pr-sub">Opportunities around the office in North Ryde · zoom in close to see builders’ logos</div></div>
         <div class="pr-seg" id="pr-mapseg"><button class="${_prMapStyle==='map'?'on':''}" onclick="_prSetMapStyle('map')">Map</button><button class="${_prMapStyle==='sat'?'on':''}" onclick="_prSetMapStyle('sat')">Satellite</button></div></div>
       <div class="pr-mapbox"><div id="pr-map"></div><div class="pr-maphint" id="pr-maphint">Hold ${_PR_MAC?'⌘':'Ctrl'} and scroll to zoom, or open full screen</div></div>
       <div class="pr-radius"><span>Radius</span><input type="range" min="25" max="300" step="5" value="${r}" oninput="_prSetRadius(this.value)" onchange="_prSettleRadius()"><b id="pr-rad-val">${r} km</b></div>
@@ -12426,28 +12438,55 @@ function _prInitMap(d){
     },{capture:true,passive:true});}
   _prCircle=L.circle([_OFFICE.lat,_OFFICE.lng],{radius:r*1000,color:'#3B82F6',weight:1.5,dashArray:'6 6',fillColor:'#3B82F6',fillOpacity:.07}).addTo(_prMap);
   // A diamond, so the office never reads as one of the (round) job pins.
-  L.marker([_OFFICE.lat,_OFFICE.lng],{icon:L.divIcon({className:'pr-office',html:'<i></i>',iconSize:[16,16]}),keyboard:false,zIndexOffset:1000}).addTo(_prMap).bindTooltip(`<b>Office</b><br>${esc(_OFFICE.addr)}`,{direction:'top',offset:[0,-8]});
+  L.marker([_OFFICE.lat,_OFFICE.lng],{icon:L.divIcon({className:'pr-office',html:'<i></i>',iconSize:[16,16]}),keyboard:false,zIndexOffset:1e7}).addTo(_prMap).bindTooltip(`<b>Office</b><br>${esc(_OFFICE.addr)}`,{direction:'top',offset:[0,-8]});
   _prPins={};const cos=_prCompanies(d);
   d.opportunities.filter(o=>o.status!=='dismissed'&&o.lat!=null&&o.lng!=null).forEach(o=>{
     const m=L.circleMarker([o.lat,o.lng],{radius:8,weight:2}).addTo(_prMap),co=o.hc?_prFindCo(cos,o.hc):null;
     const rel=co?(co.projects.length?' · your client':' · in your companies'):'';
-    m.bindTooltip(`<b>${esc(o.name)}</b><br>${o.hc?esc(o.hc)+rel+'<br>':''}${o.fit?o.fit+' fit · ':''}${o.cost?_prMoney(o.cost)+' · ':''}${_prKm(o)} km from office`,{direction:'top',offset:[0,-6]});
+    const tip=`<b>${esc(o.name)}</b><br>${o.hc?esc(o.hc)+rel+'<br>':''}${o.fit?o.fit+' fit · ':''}${o.cost?_prMoney(o.cost)+' · ':''}${_prKm(o)} km from office`;
+    m.bindTooltip(tip,{direction:'top',offset:[0,-6]});
     m.on('click',()=>_prGo('opps',o.id));
-    _prPins[o.id]={m,o};
+    _prPins[o.id]={m,o,tip,lc:_prOppCo(o,cos)};
   });
   _prRestyle(d);
+  _prMap.on('zoomend',_prLogoPins);
   // No zoom animation here: a re-render straight after (say, when the Planning Portal check finishes) would remove the map mid-animation.
   _prMap.fitBounds(_prRadiusBounds(r),{padding:[14,14],animate:false});
 }
 function _prRestyle(d){
   const r=d.profile.radius_km||100,mode=_prPinMode(d),cos=mode==='builder'?_prCompanies(d):null,pins=Object.values(_prPins);
   const info=new Map(pins.map(({o})=>[o,_prPinInfo(o,mode,cos)]));
-  pins.forEach(({m,o})=>m.setStyle(_prPinStyle(info.get(o),_prKm(o)<=r)));
+  pins.forEach(p=>{p.i=info.get(p.o);p.inside=_prKm(p.o)<=r;p.m.setStyle(_prPinStyle(p.i,p.inside));_prLogoPinLook(p);});
   // Draw the best on top where pins overlap: outside the radius first, then inside from last to first.
   const order=_prPinOrder(mode,info);
-  pins.slice().sort((a,b)=>((_prKm(b.o)<=r)-(_prKm(a.o)<=r))||order(a.o,b.o)).reverse().forEach(({m})=>m.bringToFront());
+  pins.slice().sort((a,b)=>((_prKm(b.o)<=r)-(_prKm(a.o)<=r))||order(a.o,b.o)).reverse().forEach((p,n)=>{
+    p.z=n*5000;if(p.lm)p.lm.setZIndexOffset(p.z);
+    if(_prMap&&_prMap.hasLayer(p.m))p.m.bringToFront();
+  });
   const b=_prBest(d,cos),set=(id,h)=>{const e=document.getElementById(id);if(e)e.innerHTML=h;};
   set('pr-rad-val',r+' km');set('pr-rad-title',r+' km');set('pr-rad-count',b.count);set('pr-best',b.rows);set('pr-keys',_prKeysHTML(d,mode,cos));
+}
+// Zoomed in close, each pin shows the builder's logo (the client's, for a job added without a builder), ringed in its
+// "Colour by" colour. Further out they'd pile on top of each other, so they stay dots. Jobs with no builder stay dots.
+const PR_LOGO_ZOOM=13;
+const _prLogoPinIcon=p=>L.divIcon({className:'pr-lpin',html:`<div class="pr-lpin-in">${_prLogo(p.lc,30)}</div>`,iconSize:[38,38]});
+function _prLogoPinLook(p){
+  const el=p.lm&&p.lm.getElement&&p.lm.getElement();if(!el)return;
+  el.classList.toggle('out',!p.inside);el.classList.toggle('none',!(p.i&&p.i.col));
+  el.style.setProperty('--ring',p.i&&p.i.col||'#94A3B8');
+}
+function _prLogoPins(){
+  if(!_prMap)return;const close=_prMap.getZoom()>=PR_LOGO_ZOOM;
+  Object.values(_prPins).forEach(p=>{
+    if(!p.lc)return;
+    if(close&&!(p.lm&&_prMap.hasLayer(p.lm))){
+      if(!p.lm){
+        p.lm=L.marker([p.o.lat,p.o.lng],{icon:_prLogoPinIcon(p),riseOnHover:true,zIndexOffset:p.z||0}).bindTooltip(p.tip,{direction:'top',offset:[0,-18]});
+        p.lm.on('click',()=>_prGo('opps',p.o.id));
+      }else p.lm.setIcon(_prLogoPinIcon(p)); // the logo may have been found since
+      _prMap.removeLayer(p.m);p.lm.addTo(_prMap);_prLogoPinLook(p);
+    }else if(!close&&p.lm&&_prMap.hasLayer(p.lm)){_prMap.removeLayer(p.lm);p.m.addTo(_prMap);}
+  });
 }
 window._prSetPinMode=k=>{
   _prPinPick=k;try{localStorage.setItem('ap_pr_pin',k);}catch(e){}
@@ -12500,13 +12539,18 @@ function _prOppFiltered(d){
     &&(!_prInside||(_prKm(o)!=null&&_prKm(o)<=r))
     &&(!q||[o.name,o.client,o.hc,o.location,o.use,o.council,...(o.feed_ids||[])].some(x=>String(x||'').toLowerCase().includes(q))));
 }
+// The company an opportunity's logo belongs to: the builder, or for a job added without one, the client.
+function _prOppCo(o,cos){const n=o.hc||o.client||'';return n?_prFindCo(cos,n)||{name:n}:null;}
+const _prOppLogo=(o,cos,size)=>{const co=_prOppCo(o,cos);
+  return co?_prLogo(co,size):`<span class="pr-logo pr-logo-none" style="width:${size}px;height:${size}px" title="${o.src?'Builder not named yet':'No builder or client yet'}"></span>`;};
 function _prOppListHTML(d,list){
   if(!d.opportunities.length)return`<div class="pr-empty">No opportunities yet.<br>Find opportunities checks the NSW Planning Portal for jobs near you. You can also add projects you hear about.<div style="margin-top:12px;display:flex;gap:8px;justify-content:center;flex-wrap:wrap"><button class="btn btn-blue btn-sm" onclick="_prRunFeeds()">${icon('refresh')} Find opportunities</button><button class="btn btn-outline btn-sm" onclick="_prOppForm()">${icon('plus')} Add opportunity</button></div></div>`;
   if(!list.length)return'<div class="pr-empty">Nothing matches these filters.</div>';
+  const cos=_prCompanies(d);
   return list.map(o=>{const km=_prKm(o),sub=o.src?[o.hc||'Builder not named yet',o.suburb,km!=null?km+' km':'']:[o.client,_prShortLoc(o.location),km!=null?km+' km':''];
     return`<div class="pr-li ${o.id===_prOppSel?'sel':''}" onclick="_prOppSel='${o.id}';renderProspect()">
-    <div style="min-width:0"><div class="pr-li-name">${_prMark(o.label)}<span class="pr-ellipsis">${esc(o.name)}</span>${o.status==='new'?'<span class="pr-new">New</span>':''}</div>
-    <div class="pr-li-sub" style="margin-left:26px">${esc(sub.filter(Boolean).join(' · '))||'No details yet'}</div></div>
+    <div style="display:flex;gap:12px;align-items:center;min-width:0">${_prOppLogo(o,cos,34)}<div style="min-width:0"><div class="pr-li-name">${_prMark(o.label)}<span class="pr-ellipsis">${esc(o.name)}</span>${o.status==='new'?'<span class="pr-new">New</span>':''}</div>
+    <div class="pr-li-sub" style="margin-left:26px">${esc(sub.filter(Boolean).join(' · '))||'No details yet'}</div></div></div>
     <div class="pr-li-r">${!o.fit&&o.cost?`<div class="pr-val">${_prMoney(o.cost)}</div>`:_prFitPill(o.fit)}<div class="pr-sub" style="margin-top:4px">${esc(o.stage||'Stage not set')}</div></div></div>`;}).join('');
 }
 window._prRefreshOppList=()=>{const d=_prGet(),el=document.getElementById('pr-opp-list');if(el)el.innerHTML=_prOppStatus==='coming'?_prComingListHTML(d,_prComingFiltered(d)):_prOppListHTML(d,_prOppFiltered(d));};
@@ -12974,7 +13018,10 @@ async function _prLogoAuto(){
     jobs.push({k:lk||k,cands,mail});
   };
   cos.forEach(want);
-  _prBuilders(d,cos).filter(b=>!b.co).slice(0,60).forEach(b=>want({name:b.name}));
+  // Then builders (and clients) on opportunities that aren't in Companies: the busiest near you first, up to 120 more names.
+  const cap=jobs.length+120,more=_prBuilders(d,cos).filter(b=>!b.co).map(b=>b.name);
+  d.opportunities.forEach(o=>{const n=o.status!=='dismissed'&&(o.hc||o.client);if(n&&!_prFindCo(cos,n))more.push(n);});
+  for(const n of more){if(jobs.length>=cap)break;want({name:n});}
   if(!jobs.length)return;
   _prLogoBusy=true;_prLogoBtnUpdate();
   let named=0,mailed=0;
