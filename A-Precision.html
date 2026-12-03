@@ -803,6 +803,10 @@ select.tr-in{text-align:left;cursor:pointer;-webkit-appearance:none;appearance:n
 .pr-logo{display:inline-flex;align-items:center;justify-content:center;flex-shrink:0;border-radius:9px;overflow:hidden;background:#fff;box-shadow:0 0 0 1px rgba(255,255,255,.08)}
 .pr-logo img{width:100%;height:100%;object-fit:contain;padding:14%;box-sizing:border-box;display:block}
 .pr-logo.mono{color:#fff;font-weight:700;letter-spacing:.02em;box-shadow:inset 0 0 0 1px rgba(255,255,255,.12)}
+.pr-lrow{display:flex;gap:12px;align-items:flex-start;padding:12px 0;border-top:1px solid var(--border)}
+.pr-lweb{margin-top:8px;padding:7px 10px;font-size:.8rem}
+.pr-lsug{margin-top:6px;display:flex;flex-direction:column;gap:5px;font-size:.74rem;color:var(--muted);min-height:22px}
+.pr-lsug-o{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
 .pr-sug{position:absolute;left:0;right:0;top:62px;z-index:5;background:var(--s2);border:1px solid var(--bh);border-radius:9px;box-shadow:0 10px 30px rgba(0,0,0,.55);max-height:240px;overflow-y:auto;display:none}
 .pr-psec{padding:16px 0;border-top:1px solid var(--border)}
 .pr-psec:first-of-type{border-top:none}
@@ -12017,11 +12021,39 @@ const _prStat=(ic,bg,col,v,l,s)=>`<div class="pr-stat"><div class="pr-stat-ic" s
 const _PR_LOGO_COLS=['#2563EB','#7C3AED','#0891B2','#059669','#D97706','#DB2777'];
 const _prIni=n=>String(n||'?').split(/\s+/).filter(w=>/^[A-Za-z0-9]/.test(w)).slice(0,2).map(w=>w[0]).join('').toUpperCase()||'?';
 const _prLogoCol=n=>_PR_LOGO_COLS[[...String(n||'')].reduce((a,ch)=>a+ch.charCodeAt(0),0)%_PR_LOGO_COLS.length];
-// Logo from the company's website icon; an initials tile when there's no website or no usable icon.
+// Google's icon service: a site's best icon up to 128px, or a 16px placeholder when it has none.
+const _prIconUrl=dom=>`https://t1.gstatic.com/faviconV2?client=SOCIAL&type=FAVICON&fallback_opts=TYPE,SIZE,URL&url=${encodeURIComponent('https://'+dom)}&size=128`;
+// Logo from the company's website icon (the website saved on the company, or the domain of its contacts' emails);
+// an initials tile when there's neither, or no usable icon.
 function _prLogo(c,size){
-  const box=`width:${size}px;height:${size}px;font-size:${Math.round(size*.36)}px`,dom=_prDomain(c.website);
+  const box=`width:${size}px;height:${size}px;font-size:${Math.round(size*.36)}px`,dom=_prDomain(c.website)||c.mail_domain||'';
   if(!dom)return`<span class="pr-logo mono" style="${box};background:${_prLogoCol(c.name)}">${esc(_prIni(c.name))}</span>`;
-  return`<span class="pr-logo" style="${box}" data-ini="${esc(_prIni(c.name))}" data-col="${_prLogoCol(c.name)}"><img src="https://www.google.com/s2/favicons?domain=${encodeURIComponent(dom)}&sz=128" alt="" onerror="_prMono(this)" onload="if(this.naturalWidth<32)_prMono(this)"></span>`;
+  return`<span class="pr-logo" style="${box}" data-ini="${esc(_prIni(c.name))}" data-col="${_prLogoCol(c.name)}"><img src="${_prIconUrl(dom)}" alt="" onerror="_prMono(this)" onload="if(this.naturalWidth<32)_prMono(this)"></span>`;
+}
+// Free email services say nothing about the company, so their domains are never used for logos.
+const _PR_FREE_MAIL=new Set(['gmail.com','googlemail.com','outlook.com','outlook.com.au','hotmail.com','hotmail.com.au','live.com','live.com.au','msn.com','yahoo.com','yahoo.com.au','ymail.com','icloud.com','me.com','mac.com','aol.com','bigpond.com','bigpond.com.au','bigpond.net.au','optusnet.com.au','iinet.net.au','tpg.com.au','westnet.com.au','internode.on.net','dodo.com.au','ozemail.com.au','aapt.net.au','exetel.com.au','proton.me','protonmail.com','gmx.com','mail.com','zoho.com','fastmail.com']);
+// The organisation's own domain from an email address: "j.smith@mail.abergeldie.com.au" gives "abergeldie.com.au".
+function _prMailDomain(email){
+  const m=String(email||'').trim().toLowerCase().match(/@([a-z0-9-]+(?:\.[a-z0-9-]+)+)$/);if(!m||/onmicrosoft\.com$/.test(m[1]))return'';
+  const p=m[1].split('.'),n=p.length;let keep=2;
+  if(n>=3&&p[n-1].length===2&&/^(com|net|org|edu|gov|asn|id|co|ac)$/.test(p[n-2]))keep=3;
+  if(n>=4&&p[n-1]==='au'&&p[n-2]==='gov'&&/^(nsw|vic|qld|sa|wa|tas|nt|act)$/.test(p[n-3]))keep=4;
+  const dom=p.slice(-keep).join('.');
+  return _PR_FREE_MAIL.has(dom)?'':dom;
+}
+// Words too common to tell companies apart.
+const _PR_CO_GENERIC=/^(group|property|properties|constructions?|civil|services?|engineering|developments?|holdings|contracting|contractors?|builders?|building|infrastructure|australia|aust|au|nsw|plumbing|projects?|solutions|advisory|consulting|consultants|industries|enterprises|corporation|corp|company|co|materials|earthmoving|excavations?|management|the|and|of|for|city|council|shire)$/;
+const _prFirstWord=n=>_prNorm(n).split(' ').find(w=>w.length>=3&&!_PR_CO_GENERIC.test(w))||'';
+// A domain plainly belongs to a company when it carries the company's name: sydneywater.com.au, downergroup.com for Downer BMD.
+function _prDomainFits(c,dom){
+  const label=String(dom||'').split('.')[0];if(label.length<2)return false;
+  return[c.name,...(c.aliases||[])].some(n=>{const f=_prFirstWord(n),all=_prNorm(n).replace(/ /g,'');return(f&&label.includes(f))||(all.length>=3&&label.includes(all));});
+}
+// Email domains of each company's contacts, most used first.
+function _prMailBy(){
+  const by={};
+  DB.getContacts().forEach(ct=>{const k=_prNorm(ct.company_name),dm=_prMailDomain(ct.email);if(!k||!dm)return;const m=by[k]||(by[k]={});m[dm]=(m[dm]||0)+1;});
+  return by;
 }
 window._prMono=img=>{const t=img.parentElement;if(!t)return;t.classList.add('mono');t.style.background=t.dataset.col;t.textContent=t.dataset.ini;};
 
@@ -12040,6 +12072,11 @@ function _prCompanies(d){
   const out=d.companies.map(c=>{const ps=[];_prKeys(c).forEach(k=>{if(byClient[k]&&!used.has(k)){ps.push(...byClient[k]);used.add(k);}});return _prDecorate({...c,auto:false},ps);});
   Object.keys(byClient).forEach(k=>{if(used.has(k))return;const ps=byClient[k];
     out.push(_prDecorate({id:'auto:'+k,name:String(ps[0].client).trim(),aliases:[],type:'',website:'',stage:null,rel:'',notes:'',auto:true},ps));});
+  // Domains from the contacts' email addresses. One that carries the company's name gives the logo straight away;
+  // the others are only offered as suggestions (a consultant filed under a client would otherwise lend it the wrong logo).
+  const mail=_prMailBy();
+  out.forEach(c=>{const n={};_prKeys(c).forEach(k=>Object.entries(mail[k]||{}).forEach(([dm,x])=>{n[dm]=(n[dm]||0)+x;}));
+    c.mail_domains=Object.keys(n).sort((a,b)=>n[b]-n[a]);c.mail_domain=c.mail_domains.find(dm=>_prDomainFits(c,dm))||'';});
   return out;
 }
 // Clients from Projects become stored companies the first time they're edited or contacted.
@@ -12614,7 +12651,7 @@ window._prAddBuilder=(name,legal)=>{
 window._prAddBuilderKey=key=>{const d=_prGet(),b=_prBuilders(d,_prCompanies(d)).find(x=>x.key===key);if(b)_prAddBuilder(b.name,(b.jobs.find(o=>o.builder_legal)||{}).builder_legal);};
 window._prAddBuilderFromOpp=id=>{const o=_prGet().opportunities.find(x=>x.id===id);if(o&&o.hc)_prAddBuilder(o.hc,o.builder_legal);};
 function _prCosView(d,cos){
-  const near=_prCoMode==='near',bs=_prBuilders(d,cos);let detail;
+  const near=_prCoMode==='near',bs=_prBuilders(d,cos),noLogo=cos.filter(c=>!_prDomain(c.website)&&!c.mail_domain).length;let detail;
   if(near){
     if(!bs.some(b=>_prBuilderId(b)===_prCoSel))_prCoSel=bs[0]?_prBuilderId(bs[0]):null;
     const b=bs.find(x=>_prBuilderId(x)===_prCoSel);
@@ -12626,6 +12663,7 @@ function _prCosView(d,cos){
   return`<div class="pr-stages"><button class="pr-stagechip near ${near?'on':''}" onclick="_prCoMode=_prCoMode==='near'?'list':'near';_prCoSel=null;renderProspect()" title="Builders named on construction certificates inside your radius in the last 90 days"><b>${bs.length}</b> Active near you</button>
       ${PR_STAGES.map((s,i)=>`<button class="pr-stagechip ${!near&&_prCoStage===i?'on':''}" onclick="_prCoMode='list';_prCoStage=${!near&&_prCoStage===i?'null':i};renderProspect()"><b>${cos.filter(c=>c.stage===i).length}</b> ${s}</button>`).join('')}
       <input class="form-input" style="width:190px;margin-left:auto;padding:7px 11px;font-size:.8rem" placeholder="${near?'Search builders':'Search companies'}" value="${esc(_prCoQ)}" oninput="_prCoQ=this.value;_prRefreshCoList()">
+      ${!near&&noLogo?`<button class="btn btn-outline btn-sm" onclick="_prLogoSheet()" title="Find each company’s website so its logo shows">Add logos <span style="opacity:.6">${noLogo}</span></button>`:''}
       <button class="btn btn-blue btn-sm" onclick="_prCoForm()">${icon('plus')} Add company</button></div>
     <div class="pr-split">
       <div class="card" style="padding:8px 18px" id="pr-co-list">${near?_prBuilderListHTML(d,cos):_prCoListHTML(cos)}</div>
@@ -12634,14 +12672,14 @@ function _prCosView(d,cos){
 }
 function _prCoDetail(d,c,cos){
   if(!c)return'<div class="card"><div class="pr-empty">Select a company to see its contacts, tender history and activity.</div></div>';
-  const contacts=_prCoContacts(d,c),dom=_prDomain(c.website);
+  const contacts=_prCoContacts(d,c),dom=_prDomain(c.website),mdom=!dom&&c.mail_domain;
   const near=_prBuilders(d,cos||_prCompanies(d)).find(b=>b.co&&b.co.id===c.id);
   const acts=d.activities.filter(a=>a.company_id===c.id).sort((a,b)=>String(b.date).localeCompare(String(a.date)));
   const fus=d.followups.filter(f=>f.company_id===c.id&&!f.done_at).sort((a,b)=>String(a.due).localeCompare(String(b.due)));
   return`<div class="card pr-sticky pr-view">
     <div style="display:flex;justify-content:space-between;gap:12px;align-items:flex-start">
       <div style="display:flex;gap:14px;align-items:center;min-width:0">${_prLogo(c,46)}<div style="min-width:0"><div class="pr-h">${esc(c.name)}</div>
-        <div class="pr-sub" style="margin-top:3px">${esc(c.type||(c.projects.length?'Client':'Company'))} · ${dom?`<a class="pr-link" href="${esc(_prSafeUrl(c.website))}" target="_blank" rel="noopener">${esc(dom)}</a>`:'no website added'}</div>
+        <div class="pr-sub" style="margin-top:3px">${esc(c.type||(c.projects.length?'Client':'Company'))} · ${dom?`<a class="pr-link" href="${esc(_prSafeUrl(c.website))}" target="_blank" rel="noopener">${esc(dom)}</a>`:mdom?`<a class="pr-link" href="https://${esc(mdom)}" target="_blank" rel="noopener">${esc(mdom)}</a> <span title="Taken from the email addresses of this company’s contacts. Edit the company to set the website yourself.">from contacts’ emails</span>`:'no website added'}</div>
         ${c.aliases?.length?`<div class="pr-sub" style="margin-top:2px">Also known as ${c.aliases.map(esc).join(', ')}</div>`:''}</div></div>
       <div style="display:flex;gap:6px;align-items:center;flex-shrink:0">${c.rel?`<span class="badge ${PR_REL_CLS[c.rel]||'badge-grey'}">${esc(c.rel)}</span>`:''}${c.dormant?'<span class="badge badge-amber">Dormant</span>':''}<button class="btn btn-ghost btn-sm" onclick="_prCoForm('${c.id}')">${icon('edit')} Edit</button></div>
     </div>
@@ -12698,6 +12736,76 @@ window._prCoSave=id=>{
   if(before&&_prNorm(before)!==_prNorm(name)&&!aliases.some(a=>_prNorm(a)===_prNorm(before)))aliases.push(before);
   Object.assign(c,{name,aliases,type:g('pr-c-type'),rel:g('pr-c-rel'),website:g('pr-c-web'),notes:g('pr-c-notes')});
   _prSave(d);closeModal();_prCoSel=c.id;_prView='cos';toast('Company saved.','success');renderProspect();
+};
+/* ---------- company logos: find each company's website ---------- */
+// Google's icon service has a real icon (32px or more) for a live site, and only a 16px placeholder for an unknown one.
+const _prHasIcon=dom=>new Promise(res=>{const i=new Image(),t=setTimeout(()=>{i.onload=i.onerror=null;res(false);},8000);
+  i.onload=()=>{clearTimeout(t);res(i.naturalWidth>=32);};i.onerror=()=>{clearTimeout(t);res(false);};i.src=_prIconUrl(dom);});
+// Company-type and place words that can drop off the end of a name for a web address ("Civilmart Australia" → civilmart.com.au).
+const _PR_CO_TAIL=/^(group|property|properties|constructions?|civil|services?|engineering|developments?|holdings|contracting|contractors?|builders?|building|infrastructure|plumbing|projects?|solutions|advisory|consulting|consultants|industries|enterprises|corporation|corp|company|co|materials|earthmoving|excavations?|management|australia|aust|au|nsw)$/;
+// Likely web addresses from a company name, most likely first: "Mack Civil" gives mackcivil.com.au, mackcivilgroup.com.au, mack.com.au …
+function _prDomainGuesses(name){
+  const words=_prNorm(String(name||'').split(/\s+[-–]\s+|\s*\(/)[0]).split(' ').filter(Boolean);if(!words.length)return[];
+  const trim=words.slice();while(trim.length>1&&_PR_CO_TAIL.test(trim[trim.length-1]))trim.pop();
+  const full=words.join(''),short=trim.join(''),out=[],add=x=>{if(x.split('.')[0].length>=2&&!out.includes(x))out.push(x);};
+  add(full+'.com.au');if(!/group$/.test(full))add(full+'group.com.au');
+  if(short!==full&&short.length>=3){add(short+'.com.au');add(short+'group.com.au');}
+  if(/\b(university|college|tafe|institute)\b/.test(words.join(' '))||/^[A-Z0-9]{2,6}$/.test(String(name).trim()))add(full+'.edu.au');
+  if(words.includes('council')){add(words.filter(w=>w!=='council').join('')+'.nsw.gov.au');add(words.filter(w=>!/^(council|city|shire|municipal|of)$/.test(w)).join('')+'.nsw.gov.au');}
+  add(full+'.com');if(short!==full&&short.length>=3)add(short+'.com');
+  return out;
+}
+let _prLogoList=[],_prLogoRun=0,_prLogoTimer=null;
+window._prLogoSheet=()=>{
+  const cos=_prCompanies(_prGet()).filter(c=>!_prDomain(c.website)&&!c.mail_domain).sort((a,b)=>(b.projects.length-a.projects.length)||String(a.name).localeCompare(String(b.name)));
+  if(!cos.length){toast('Every company already has a website for its logo.','success');return;}
+  _prLogoList=cos.map(c=>({id:c.id,name:c.name,mail:c.mail_domains||[]}));
+  showSheet({title:'Company logos',body:`
+    <div class="pr-sub" style="line-height:1.5">Logos come from each company’s website. Prospect looks for a likely website with a logo for each company below. Check the logo is really theirs, press Use, then Save. You can also type a website.</div>
+    <div class="pr-sub" style="margin:6px 0 4px;font-size:.72rem">Likely addresses are checked with Google’s icon service, the same place the logos come from.</div>
+    ${cos.map((c,i)=>`<div class="pr-lrow"><span id="pr-lp-${i}">${_prLogo({name:c.name},38)}</span>
+      <div style="flex:1;min-width:0"><div class="pr-li-name"><span class="pr-ellipsis">${esc(c.name)}</span></div>
+        <div class="pr-sub" style="margin-top:2px">${esc(c.type||(c.projects.length?'Client':'Company'))}${c.projects.length?` · ${c.projects.length} tender${c.projects.length!==1?'s':''}`:''}</div>
+        <input class="form-input pr-lweb" id="pr-lw-${i}" placeholder="Website, e.g. company.com.au" oninput="_prLogoTyped(${i})">
+        <div class="pr-lsug" id="pr-ls-${i}"><div class="pr-lsug-o"><span class="pr-spin"></span> Looking for a website…</div></div></div></div>`).join('')}`,
+    actions:`<button class="btn btn-outline" data-action="close-sheet">Cancel</button><button class="btn btn-blue" onclick="_prLogoSave()">Save</button>`});
+  _prLogoFind();
+};
+// Checks each company's likely addresses, six companies at a time. Offers the first one with a logo and, when it's
+// different, the domain on its contacts' emails (these companies' email domains don't carry their name, so both need checking).
+async function _prLogoFind(){
+  const run=++_prLogoRun,queue=_prLogoList.map((r,i)=>i),live=i=>run===_prLogoRun&&!!document.getElementById('pr-ls-'+i);
+  const first=async(i,list)=>{for(const dm of list){if(!live(i))return null;if(await _prHasIcon(dm))return dm;}return null;};
+  const line=(i,dm,why)=>`<div class="pr-lsug-o"><img src="${_prIconUrl(dm)}" alt="" width="16" height="16" style="border-radius:3px;background:#fff"><b style="color:var(--text)">${esc(dm)}</b>
+    <span>${why}</span><button class="btn btn-outline btn-sm" style="padding:2px 9px" onclick="_prLogoUse(${i},'${esc(dm)}')">Use</button>
+    <a class="pr-link" href="https://${esc(dm)}" target="_blank" rel="noopener">Open site</a></div>`;
+  const worker=async()=>{
+    while(queue.length&&run===_prLogoRun){
+      const i=queue.shift(),r=_prLogoList[i];
+      const guess=await first(i,_prDomainGuesses(r.name).filter(dm=>!r.mail.includes(dm))),mail=await first(i,r.mail);
+      if(!live(i))return;
+      const opts=[guess&&line(i,guess,'found online'),mail&&line(i,mail,'from a contact’s email')].filter(Boolean);
+      document.getElementById('pr-ls-'+i).innerHTML=opts.join('')||'No website with a logo found. Type it if you know it.';
+    }
+  };
+  await Promise.all(Array.from({length:6},worker));
+}
+window._prLogoUse=(i,dom)=>{const inp=document.getElementById('pr-lw-'+i);if(!inp)return;inp.value=dom;_prLogoPreview(i);};
+window._prLogoTyped=i=>{clearTimeout(_prLogoTimer);_prLogoTimer=setTimeout(()=>_prLogoPreview(i),400);};
+function _prLogoPreview(i){
+  const r=_prLogoList[i],inp=document.getElementById('pr-lw-'+i),box=document.getElementById('pr-lp-'+i);
+  if(r&&inp&&box)box.innerHTML=_prLogo({name:r.name,website:inp.value.trim()},38);
+}
+window._prLogoSave=()=>{
+  // Check every entry before changing anything.
+  const vals=_prLogoList.map((r,i)=>(document.getElementById('pr-lw-'+i)?.value||'').trim());
+  const bad=vals.filter(v=>v&&!/^(https?:\/\/)?([a-z0-9-]+\.)+[a-z]{2,}(\/.*)?$/i.test(v)).length;
+  if(bad){toast(`${bad} website${bad!==1?'s don’t':' doesn’t'} look right. Use the form company.com.au.`,'warning');return;}
+  const d=_prGet();let n=0;
+  _prLogoList.forEach((r,i)=>{if(!vals[i])return;const c=_prEnsureCo(d,r.id)||_prFindCo(d.companies,r.name);if(c){c.website=vals[i];n++;}});
+  _prLogoRun++;closeSheet();
+  if(!n)return;
+  _prSave(d);toast(`Website added for ${n} compan${n!==1?'ies':'y'}. Their logos show now.`,'success');renderProspect();
 };
 window._prContactForm=coId=>{
   showModal({title:'Add contact',body:`

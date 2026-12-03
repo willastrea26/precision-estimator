@@ -1,4 +1,4 @@
-const CACHE = 'ap-cache-v31';
+const CACHE = 'ap-cache-v32';
 
 self.addEventListener('install', e => {
   self.skipWaiting();
