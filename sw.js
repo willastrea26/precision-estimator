@@ -1,4 +1,4 @@
-const CACHE = 'ap-cache-v32';
+const CACHE = 'ap-cache-v33';
 
 self.addEventListener('install', e => {
   self.skipWaiting();
@@ -22,6 +22,9 @@ self.addEventListener('activate', e => {
 // Network-first: always fetch latest, fall back to cache if offline
 self.addEventListener('fetch', e => {
   if (e.request.method !== 'GET') return;
+  // Images from other sites (company logos, map tiles) are left to the browser. There can be hundreds of them,
+  // and keeping each one here would use up the app's storage.
+  if (e.request.destination === 'image' && new URL(e.request.url).origin !== self.location.origin) return;
   e.respondWith(
     fetch(e.request)
       .then(res => {
