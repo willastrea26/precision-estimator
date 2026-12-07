@@ -870,6 +870,20 @@ html:has(#pr-mapcard.pr-full){overflow:hidden}
 .pr-sug{position:absolute;left:0;right:0;top:62px;z-index:5;background:var(--s2);border:1px solid var(--bh);border-radius:9px;box-shadow:0 10px 30px rgba(0,0,0,.55);max-height:240px;overflow-y:auto;display:none}
 .pr-psec{padding:16px 0;border-top:1px solid var(--border)}
 .pr-psec:first-of-type{border-top:none}
+.pr-pgrid .card{padding:6px 20px 8px}
+.pr-pgrid .pr-psec:first-of-type{padding-top:14px}
+.pr-pgrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;align-items:start}
+.pr-pwide{grid-column:1/-1}
+.pr-pcols{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.4fr);gap:0 28px}
+.pr-pcols .pr-psec{border-top:none}
+.pr-prof-top{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;margin-bottom:10px}
+.pr-prof-saved{font-size:.74rem;color:var(--muted2);white-space:nowrap;padding-top:4px;transition:color .2s}
+.pr-prof-saved.on{color:var(--green)}
+.pr-prof-checks{display:flex;flex-wrap:wrap;gap:6px 8px;align-items:center;margin-bottom:16px}
+.pr-prof-checks>.pr-sub{flex-basis:100%;margin-bottom:2px}
+.pr-pchk{font-size:.72rem;padding:3px 9px;border-radius:99px;border:1px dashed rgba(245,158,11,.45);color:#FBBF24}
+.pr-pchk.ok{border:1px solid rgba(16,185,129,.35);color:#6EE7B7;background:rgba(16,185,129,.07)}
+@media (max-width:1150px){.pr-pgrid,.pr-pcols{grid-template-columns:minmax(0,1fr)}.pr-pcols .pr-psec+.pr-psec{border-top:1px solid var(--border)}}
 .pr-psec-h{display:flex;justify-content:space-between;align-items:center;font-size:.82rem;font-weight:700;color:var(--text);margin-bottom:10px}
 .pr-val{font-weight:700;font-size:.84rem;color:var(--text);font-variant-numeric:tabular-nums;white-space:nowrap}
 .pr-spin{display:inline-block;width:12px;height:12px;border:2px solid currentColor;border-right-color:transparent;border-radius:50%;animation:spin .8s linear infinite;flex-shrink:0}
@@ -12341,7 +12355,7 @@ function renderProspect(){
   const tabChanged=_prView!==_prLastView;_prLastView=_prView;
   // Keep the list where it was when a row is picked (the list scrolls on its own on narrow screens).
   const keep=tabChanged?{}:Object.fromEntries(['pr-opp-list','pr-co-list'].map(id=>[id,document.getElementById(id)?.scrollTop||0]));
-  const body=_prView==='opps'?_prOppsView(d,cos):_prView==='cos'?_prCosView(d,cos):_prView==='assistant'?_prAssistantView():_prOverview(d,cos);
+  const body=_prView==='opps'?_prOppsView(d,cos):_prView==='cos'?_prCosView(d,cos):_prView==='profile'?_prProfileView(d):_prView==='assistant'?_prAssistantView():_prOverview(d,cos);
   renderShell(`
   <div class="page-header" style="margin-bottom:16px"><div>
       <div class="page-title">Prospect</div>
@@ -12350,10 +12364,13 @@ function renderProspect(){
       ${_prFeedErr?`<div class="pr-sub" style="margin-top:4px;color:var(--amber);display:flex;gap:6px;align-items:center">${icon('alert')} ${esc(_prFeedErr)}</div>`:''}
       ${_prCloud===false?'<div class="pr-sub" style="margin-top:4px;color:var(--amber)">Saved on this device only — run the Prospect SQL in Supabase to share it across devices.</div>':''}
     </div>
-    <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><button class="btn btn-outline" onclick="_prOpenProfile()">Company profile</button><button class="btn btn-outline" id="pr-feed-btn" onclick="_prRunFeeds()"${_prFeedBusy?' disabled':''} title="Check the NSW Planning Portal for new construction certificates and development applications near you">${_prFeedBtnHTML()}</button><button class="btn btn-blue" onclick="_prOppForm()">${icon('plus')} Add opportunity</button></div></div>
-  <div class="proj-tabs" style="margin-bottom:18px">${[['overview','Overview'],['opps','Opportunities'],['cos','Companies'],['assistant','Assistant']].map(([k,l])=>`<button class="proj-tab${_prView===k?' active':''}" onclick="_prGo('${k}')">${l}</button>`).join('')}</div>
+    <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><button class="btn btn-outline" id="pr-feed-btn" onclick="_prRunFeeds()"${_prFeedBusy?' disabled':''} title="Check the NSW Planning Portal for new construction certificates and development applications near you">${_prFeedBtnHTML()}</button><button class="btn btn-blue" onclick="_prOppForm()">${icon('plus')} Add opportunity</button></div></div>
+  <div class="proj-tabs" style="margin-bottom:18px">${[['overview','Overview'],['opps','Opportunities'],['cos','Companies'],['profile','Company profile'],['assistant','Assistant']].map(([k,l])=>`<button class="proj-tab${_prView===k?' active':''}" onclick="_prGo('${k}')">${l}</button>`).join('')}</div>
   <div class="${tabChanged?'pr-view':''}">${body}</div>`,'prospect');
   Object.entries(keep).forEach(([id,top])=>{const el=document.getElementById(id);if(el&&top)el.scrollTop=top;});
+  // On a phone the tab bar scrolls sideways: keep the open tab in view.
+  const tb=document.querySelector('.main .proj-tabs'),ta=tb&&tb.querySelector('.proj-tab.active');
+  if(tb&&ta&&tb.scrollWidth>tb.clientWidth){const r=ta.getBoundingClientRect(),c=tb.getBoundingClientRect();tb.scrollLeft+=r.left-c.left-(c.width-r.width)/2;}
   if(_prView==='overview')_prInitMap(d);
   if(_prView==='opps')_prInitOppMap(d);
   if(!_prLogoBusy)setTimeout(_prLogoAuto,400);
@@ -13627,7 +13644,7 @@ function _prAssistantView(){
   </div>`;
 }
 
-/* ---------- Company profile (side sheet) ---------- */
+/* ---------- Company profile (its own tab) ---------- */
 const _prTypeLabel=k=>{const m={drainage:'Stormwater drainage',road:'Road works',sewer:'Sewer',water_main:'Water mains',earthworks:'Earthworks',culvert:'Culverts',structural:'Structural',electrical:'Electrical',mixed:'Mixed civil'};const s=m[k]||String(k).replace(/_/g,' ');return s.charAt(0).toUpperCase()+s.slice(1);};
 function _prAutoServices(){
   const n={};DB.getProjects().filter(p=>p.lifecycle_status!=='deleted'&&p.project_type).forEach(p=>{n[p.project_type]=(n[p.project_type]||0)+(PR_WON.includes(p.status)?3:1);});
@@ -13635,51 +13652,85 @@ function _prAutoServices(){
 }
 function _prAutoPlant(){const seen=new Set();return DB.getRates().filter(r=>_getRateLc(r)==='active'&&PR_PLANT.has(r.category)&&r.description).map(r=>r.description.trim()).filter(x=>{const k=x.toLowerCase();if(seen.has(k))return false;seen.add(k);return true;}).slice(0,16);}
 function _prAutoCerts(){const t=today();return DB.getCompliance().filter(c=>c.status!=='archived'&&/^(Certification|Licence|Contractor Prequalification)/.test(c.category||'')&&(c.has_no_expiry||!c.expiry_date||c.expiry_date>=t)).map(c=>c.document_name).filter(Boolean);}
-function _prChipsHTML(k){return _prTmp[k].map((x,i)=>`<span class="pr-chip">${esc(x)}<button type="button" class="pr-chip-x" title="Remove" onclick="_prChipRm('${k}',${i})">×</button></span>`).join('')||'<span class="pr-sub">None yet.</span>';}
+// The Company profile has its own tab and saves as you go. The chips edit the profile's own lists.
+function _prChipsHTML(k){const a=_prGet().profile[k]||[];return a.map((x,i)=>`<span class="pr-chip">${esc(x)}<button type="button" class="pr-chip-x" title="Remove" onclick="_prChipRm('${k}',${i})">×</button></span>`).join('')||'<span class="pr-sub">None yet.</span>';}
 const _prChipEditor=(k,ph)=>`<div class="pr-chips" id="pr-chips-${k}">${_prChipsHTML(k)}</div><input class="form-input" style="margin-top:8px" placeholder="${ph}" onkeydown="if(event.key==='Enter'){event.preventDefault();_prChipAdd('${k}',this.value);this.value='';}">`;
-window._prChipAdd=(k,v)=>{v=String(v||'').trim();if(!v||_prTmp[k].some(x=>x.toLowerCase()===v.toLowerCase()))return;_prTmp[k].push(v);const e=document.getElementById('pr-chips-'+k);if(e)e.innerHTML=_prChipsHTML(k);};
-window._prChipRm=(k,i)=>{_prTmp[k].splice(i,1);const e=document.getElementById('pr-chips-'+k);if(e)e.innerHTML=_prChipsHTML(k);};
-window._prOpenProfile=()=>{
-  const d=_prGet(),p=d.profile;
-  _prTmp={services:[...p.services],industries:[...p.industries],plant_extra:[...p.plant_extra]};
-  const sugg=_prAutoServices().filter(s=>!_prTmp.services.some(x=>x.toLowerCase()===s.toLowerCase()));
+const _prChipPaint=k=>{const e=document.getElementById('pr-chips-'+k);if(e)e.innerHTML=_prChipsHTML(k);_prProfDone();};
+window._prChipAdd=(k,v)=>{v=String(v||'').trim();const d=_prGet(),a=d.profile[k]=d.profile[k]||[];if(!v||a.some(x=>x.toLowerCase()===v.toLowerCase()))return;a.push(v);_prSave(d);_prChipPaint(k);};
+window._prChipRm=(k,i)=>{const d=_prGet();(d.profile[k]||[]).splice(i,1);_prSave(d);_prChipPaint(k);};
+window._prOpenProfile=()=>_prGo('profile');
+// What the AI has to go on, so gaps are easy to see.
+function _prProfChecksHTML(d){
+  const p=d.profile,shown=DB.getProjects().filter(x=>x.lifecycle_status!=='deleted'&&x.status==='completed'&&!(p.showcase_hidden||[]).includes(x.id)).length;
+  const items=[['About Astrea',!!p.about],['Services',p.services.length>0||_prAutoServices().length>0],['Contract size',p.min_value!==''||p.max_value!==''],['Target industries',p.industries.length>0],
+    ['Plant',_prAutoPlant().length+p.plant_extra.length>0],['Certifications',_prAutoCerts().length>0],['Showcase projects',shown>0]];
+  const miss=items.filter(i=>!i[1]).length;
+  return`<span class="pr-sub">${miss?`${miss} of ${items.length} still empty. The fit check and EOI drafts are better with them filled in.`:'Everything the AI uses is filled in.'}</span>
+    ${items.map(([l,ok])=>`<span class="pr-pchk ${ok?'ok':''}">${ok?'✓':'○'} ${l}</span>`).join('')}`;
+}
+let _prProfT=null;
+function _prProfDone(){
+  const c=document.getElementById('pr-prof-checks');if(c)c.innerHTML=_prProfChecksHTML(_prGet());
+  const el=document.getElementById('pr-prof-saved');if(!el)return;
+  el.textContent='✓ Saved';el.classList.add('on');clearTimeout(_prProfT);
+  _prProfT=setTimeout(()=>{el.textContent='Changes save as you go';el.classList.remove('on');},1600);
+}
+window._prProfSet=(k,v,el)=>{
+  const d=_prGet(),p=d.profile,num=x=>{const n=parseFloat(x);return Number.isFinite(n)?n:'';};
+  if(k==='about')p.about=String(v||'').trim();
+  else if(k==='radius_km'){const r=num(v);if(r===''||r<25||r>300){toast('Set a service radius between 25 and 300 km.','warning');if(el)el.value=p.radius_km;return;}p.radius_km=Math.round(r);}
+  else if(k==='min_value'||k==='max_value'){
+    const n=num(v),o={min_value:p.min_value,max_value:p.max_value,[k]:n};
+    if(o.min_value!==''&&o.max_value!==''&&o.min_value>o.max_value){toast('The minimum contract size is above the maximum.','warning');if(el)el.value=p[k];return;}
+    p[k]=n;
+  }
+  else if(k==='auto.enabled')p.auto={...p.auto,enabled:!!v};
+  else if(k==='auto.day'||k==='auto.time')p.auto={...p.auto,[k.slice(5)]:v};
+  else if(k==='auto.cc_min'||k==='auto.da_min'){const n=num(v);p.auto={...p.auto,[k.slice(5)]:n===''?(k==='auto.cc_min'?5000000:10000000):Math.max(0,n)};}
+  else return;
+  _prSave(d);
+  // The header shows the weekly check, so it's redrawn when that changes.
+  if(k.startsWith('auto.'))renderProspect();else _prProfDone();
+};
+window._prProfShow=(id,on)=>{const d=_prGet(),h=(d.profile.showcase_hidden||[]).filter(x=>x!==id);if(!on)h.push(id);d.profile.showcase_hidden=h;_prSave(d);_prProfDone();};
+function _prProfileView(d){
+  const p=d.profile,a=p.auto;
+  const sugg=_prAutoServices().filter(s=>!p.services.some(x=>x.toLowerCase()===s.toLowerCase()));
   const plant=_prAutoPlant(),certs=_prAutoCerts();
-  const show=DB.getProjects().filter(x=>x.lifecycle_status!=='deleted'&&x.status==='completed').sort((a,b)=>(b.awarded_value||b.estimated_value||0)-(a.awarded_value||a.estimated_value||0));
+  const show=DB.getProjects().filter(x=>x.lifecycle_status!=='deleted'&&x.status==='completed').sort((x,y)=>_prPVal(y)-_prPVal(x));
   const days=['Monday','Tuesday','Wednesday','Thursday','Friday','Saturday','Sunday'],times=['05:00','06:00','07:00','08:00','09:00'];
   const fromApp='<span class="badge badge-blue" style="font-size:.6rem">From your app</span>';
-  const sec=(t,b,tag)=>`<div class="pr-psec"><div class="pr-psec-h">${t}${tag?fromApp:''}</div>${b}</div>`;
-  showSheet({title:'Company profile',body:`
-    <div class="pr-sub" style="margin-bottom:8px;line-height:1.5">What the AI will know about Astrea. It uses this to judge fit and write emails. Blue items come from your app.</div>
-    ${sec('About Astrea',`<textarea class="form-input" id="pr-p-about" rows="3" placeholder="One paragraph on who Astrea is and what you do best.">${esc(p.about)}</textarea>`)}
-    ${sec('Office &amp; service radius',`<div class="pr-kv"><div class="k">Office</div><div class="v">${esc(_OFFICE.addr)}</div></div><div class="form-group" style="margin:10px 0 0"><label class="form-label">Service radius (km)</label><input class="form-input" type="number" id="pr-p-radius" min="25" max="300" step="5" value="${p.radius_km}"></div>`,true)}
-    ${sec('Weekly Planning Portal check',`<label class="pr-check"><input type="checkbox" id="pr-p-auto" ${p.auto.enabled?'checked':''}> Check for new jobs every week</label>
-      <div class="form-row" style="margin-top:10px"><div class="form-group"><label class="form-label">Day</label><select class="form-input" id="pr-p-day">${days.map(x=>`<option${x===p.auto.day?' selected':''}>${x}</option>`).join('')}</select></div>
-        <div class="form-group"><label class="form-label">From</label><select class="form-input" id="pr-p-time">${times.map(x=>`<option value="${x}"${x===p.auto.time?' selected':''}>${_prTime(x)}</option>`).join('')}</select></div></div>
-      <div class="form-row"><div class="form-group"><label class="form-label">Jobs with a builder, over ($)</label><input class="form-input" type="number" id="pr-p-ccmin" min="0" step="500000" value="${esc(p.auto.cc_min)}"></div>
-        <div class="form-group"><label class="form-label">Upcoming DAs, over ($)</label><input class="form-input" type="number" id="pr-p-damin" min="0" step="500000" value="${esc(p.auto.da_min)}"></div></div>
-      <div class="pr-sub" style="line-height:1.5">Reads the NSW Planning Portal’s public data, so it’s free. It runs the first time the app is opened after this time, inside your service radius. Values are each project’s total, as declared by the applicant. Changes apply from the next check.</div>`)}
-    ${sec('Services &amp; work types',`${_prChipEditor('services','Add a service and press Enter')}${sugg.length?`<div class="pr-sub" style="margin:10px 0 6px">From your Projects, most won first:</div><div class="pr-chips">${sugg.map(s=>`<button type="button" class="pr-chip add" onclick="_prChipAdd('services',this.dataset.v);this.remove()" data-v="${esc(s)}">+ ${esc(s)}</button>`).join('')}</div>`:''}`)}
-    ${sec('Plant &amp; equipment',`${plant.length?`<div class="pr-chips">${plant.map(x=>`<span class="pr-chip auto">${esc(x)}</span>`).join('')}</div>`:'<div class="pr-sub">No plant in your Rate Library yet.</div>'}<div class="pr-sub" style="margin:10px 0 6px">Anything else:</div>${_prChipEditor('plant_extra','Add plant or equipment and press Enter')}`,true)}
-    ${sec('Certifications &amp; prequalifications',certs.length?`<div class="pr-chips">${certs.map(x=>`<span class="pr-chip auto">${esc(x)}</span>`).join('')}</div><div class="pr-sub" style="margin-top:8px">Current documents from Compliance. Expired ones are left out.</div>`:'<div class="pr-sub">No current certificates, licences or prequalifications in Compliance yet.</div>',true)}
-    ${sec('Preferred contract size',`<div class="form-row"><div class="form-group"><label class="form-label">Minimum ($)</label><input class="form-input" type="number" id="pr-p-min" min="0" value="${esc(p.min_value)}"></div><div class="form-group"><label class="form-label">Maximum ($)</label><input class="form-input" type="number" id="pr-p-maxv" min="0" value="${esc(p.max_value)}"></div></div>`)}
-    ${sec('Target industries',_prChipEditor('industries','e.g. Water utilities, Councils — press Enter'))}
-    ${sec('Showcase projects',show.length?`<div class="pr-sub" style="margin-bottom:6px">Completed projects the AI can mention in introduction emails. Untick any you don’t want named.</div>${show.map(x=>`<label class="pr-check"><input type="checkbox" class="pr-p-show" value="${x.id}" ${(p.showcase_hidden||[]).includes(x.id)?'':'checked'}> ${esc(x.name)}${x.awarded_value||x.estimated_value?' · '+fmtAUD(x.awarded_value||x.estimated_value):''}</label>`).join('')}`:'<div class="pr-sub">No completed projects yet.</div>',true)}`,
-    actions:`<button class="btn btn-outline" data-action="close-sheet">Cancel</button><button class="btn btn-blue" onclick="_prSaveProfile()">Save profile</button>`});
-};
-window._prSaveProfile=()=>{
-  const num=i=>{const v=parseFloat(document.getElementById(i)?.value);return Number.isFinite(v)?v:'';};
-  const r=num('pr-p-radius'),min=num('pr-p-min'),max=num('pr-p-maxv');
-  if(r===''||r<25||r>300){toast('Set a service radius between 25 and 300 km.','warning');return;}
-  if(min!==''&&max!==''&&min>max){toast('The minimum contract size is above the maximum.','warning');return;}
-  const d=_prGet(),p=d.profile;
-  p.about=(document.getElementById('pr-p-about')?.value||'').trim();p.radius_km=Math.round(r);p.min_value=min;p.max_value=max;
-  p.services=_prTmp.services;p.industries=_prTmp.industries;p.plant_extra=_prTmp.plant_extra;
-  const ccMin=num('pr-p-ccmin'),daMin=num('pr-p-damin');
-  p.auto={...p.auto,enabled:!!document.getElementById('pr-p-auto')?.checked,day:document.getElementById('pr-p-day')?.value||'Monday',time:document.getElementById('pr-p-time')?.value||'06:00',
-    cc_min:ccMin===''?5000000:Math.max(0,ccMin),da_min:daMin===''?10000000:Math.max(0,daMin)};
-  p.showcase_hidden=[...document.querySelectorAll('.pr-p-show')].filter(x=>!x.checked).map(x=>x.value);
-  _prSave(d);closeSheet();toast('Company profile saved.','success');renderProspect();
-};
+  const sec=(t,b,tag,hint)=>`<div class="pr-psec"><div class="pr-psec-h">${t}${tag?fromApp:''}</div>${hint?`<div class="pr-sub" style="margin:-4px 0 8px;line-height:1.5">${hint}</div>`:''}${b}</div>`;
+  return`<div class="pr-prof-top">
+      <div style="min-width:0"><div class="pr-h">What Prospect knows about Astrea</div>
+        <div class="pr-sub" style="margin-top:3px;line-height:1.5">The fit check and EOI drafts use everything on this page. Blue items come from the rest of your app.</div></div>
+      <span class="pr-prof-saved" id="pr-prof-saved">Changes save as you go</span></div>
+    <div class="pr-prof-checks" id="pr-prof-checks">${_prProfChecksHTML(d)}</div>
+    <div class="pr-pgrid">
+      <div class="card">
+        ${sec('About Astrea',`<textarea class="form-input" rows="5" placeholder="One paragraph on who Astrea is, the work you do best, and who you do it for." onchange="_prProfSet('about',this.value)">${esc(p.about)}</textarea>`,false,'Written in your words. The AI quotes from this, so keep it factual.')}
+        ${sec('Services &amp; work types',`${_prChipEditor('services','Add a service and press Enter')}${sugg.length?`<div class="pr-sub" style="margin:10px 0 6px">From your Projects, most won first:</div><div class="pr-chips">${sugg.map(s=>`<button type="button" class="pr-chip add" onclick="_prChipAdd('services',this.dataset.v);this.remove()" data-v="${esc(s)}">+ ${esc(s)}</button>`).join('')}</div>`:''}`)}
+        ${sec('Preferred contract size',`<div class="form-row" style="margin:0"><div class="form-group" style="margin:0"><label class="form-label">Minimum ($)</label><input class="form-input" type="number" min="0" step="50000" value="${esc(p.min_value)}" onchange="_prProfSet('min_value',this.value,this)"></div><div class="form-group" style="margin:0"><label class="form-label">Maximum ($)</label><input class="form-input" type="number" min="0" step="50000" value="${esc(p.max_value)}" onchange="_prProfSet('max_value',this.value,this)"></div></div>`,false,'The size of Astrea’s own package, not the whole project.')}
+        ${sec('Target industries',_prChipEditor('industries','e.g. Data centres, Water utilities, Councils — press Enter'))}
+      </div>
+      <div class="card">
+        ${sec('Showcase projects',show.length?show.map(x=>`<label class="pr-check"><input type="checkbox" ${(p.showcase_hidden||[]).includes(x.id)?'':'checked'} onchange="_prProfShow('${x.id}',this.checked)"> <span style="min-width:0">${esc(x.name)}<span class="pr-sub">${x.client?' · '+esc(x.client):''}${_prPVal(x)?' · '+fmtAUD(_prPVal(x)):''}</span></span></label>`).join(''):'<div class="pr-sub">No completed projects yet. Projects marked Completed appear here.</div>',true,'Completed projects the AI can name in EOIs. Untick any you don’t want named.')}
+        ${sec('Plant &amp; equipment',`${plant.length?`<div class="pr-chips">${plant.map(x=>`<span class="pr-chip auto">${esc(x)}</span>`).join('')}</div>`:'<div class="pr-sub">No plant in your Rate Library yet.</div>'}<div class="pr-sub" style="margin:10px 0 6px">Anything else:</div>${_prChipEditor('plant_extra','Add plant or equipment and press Enter')}`,true)}
+        ${sec('Certifications &amp; prequalifications',certs.length?`<div class="pr-chips">${certs.map(x=>`<span class="pr-chip auto">${esc(x)}</span>`).join('')}</div><div class="pr-sub" style="margin-top:8px">Current documents from Compliance. Expired ones are left out.</div>`:'<div class="pr-sub">No current certificates, licences or prequalifications in Compliance yet. Add them in Compliance and they appear here.</div>',true)}
+      </div>
+      <div class="card pr-pwide">
+        <div class="pr-pcols">
+          ${sec('Office &amp; service radius',`<div class="pr-kv"><div class="k">Office</div><div class="v">${esc(_OFFICE.addr)}</div></div><div class="form-group" style="margin:10px 0 0;max-width:220px"><label class="form-label">Service radius (km)</label><input class="form-input" type="number" min="25" max="300" step="5" value="${p.radius_km}" onchange="_prProfSet('radius_km',this.value,this)"></div>`,true)}
+          ${sec('Weekly Planning Portal check',`<label class="pr-check"><input type="checkbox" ${a.enabled?'checked':''} onchange="_prProfSet('auto.enabled',this.checked)"> Check for new jobs every week</label>
+            <div class="form-row" style="margin-top:10px"><div class="form-group"><label class="form-label">Day</label><select class="form-input" onchange="_prProfSet('auto.day',this.value)">${days.map(x=>`<option${x===a.day?' selected':''}>${x}</option>`).join('')}</select></div>
+              <div class="form-group"><label class="form-label">From</label><select class="form-input" onchange="_prProfSet('auto.time',this.value)">${times.map(x=>`<option value="${x}"${x===a.time?' selected':''}>${_prTime(x)}</option>`).join('')}</select></div></div>
+            <div class="form-row"><div class="form-group"><label class="form-label">Jobs with a builder, over ($)</label><input class="form-input" type="number" min="0" step="500000" value="${esc(a.cc_min)}" onchange="_prProfSet('auto.cc_min',this.value)"></div>
+              <div class="form-group"><label class="form-label">Upcoming DAs, over ($)</label><input class="form-input" type="number" min="0" step="500000" value="${esc(a.da_min)}" onchange="_prProfSet('auto.da_min',this.value)"></div></div>
+            <div class="pr-sub" style="line-height:1.5">Reads the NSW Planning Portal’s public data, so it’s free. It runs the first time the app is opened after this time, inside your service radius. Values are each project’s total, as declared by the applicant. Changes apply from the next check.</div>`)}
+        </div>
+      </div>
+    </div>`;
+}
 
 /* ================================================================
    COMPLIANCE TRACKER
