@@ -12234,7 +12234,7 @@ function _prMergeFeeds(d,res){
     const x=_prFeedOpp({...r,id:ids.join(', ')},'cc',t,now);x.feed_ids=ids;
     // A development application already listed for the same site joins this job.
     const da=d.coming.find(c=>_prSiteOf(c)===k);
-    if(da){x.feed_ids.push(da.id);x.sources.push(_prFeedSrc(da,'da'));d.coming=d.coming.filter(c=>c!==da);}
+    if(da){x.feed_ids.push(da.id);x.sources.push(_prFeedSrc(da,'da'));if(da.client&&!x.client)x.client=da.client;d.coming=d.coming.filter(c=>c!==da);}
     byKey[k]=x;fresh.push(x);
   });
   fresh.sort((a,b)=>b.cost-a.cost);
@@ -12449,7 +12449,7 @@ function _prInitOppMap(d){
   _prOppMap=L.map(el,{zoomSnap:.25,scrollWheelZoom:'center'}).setView([x.lat,x.lng],15,{animate:false});
   _prOppTiles=_prTileLayer(_prMapStyle).addTo(_prOppMap);
   // The same pin as on the Overview map close in: the builder's logo ringed in its colour, or a dot.
-  const cos=_prCompanies(d),i=coming?{col:'#338ced'}:_prPinInfo(x,_prPinMode(d),cos),lc=coming?null:_prOppCo(x,cos);
+  const cos=_prCompanies(d),i=coming?{col:'#338ced'}:_prPinInfo(x,_prPinMode(d),cos),lc=coming?(x.client?_prFindCo(cos,x.client)||{name:x.client}:null):_prOppCo(x,cos);
   const tip=`<b>${esc(coming?_prComingName(x):x.name)}</b>${!coming&&x.hc?'<br>'+esc(x.hc):''}`;
   if(lc){const p={lc,i,inside:true};p.lm=L.marker([x.lat,x.lng],{icon:_prLogoPinIcon(p),keyboard:false}).addTo(_prOppMap).bindTooltip(tip,{direction:'top',offset:[0,-18]});_prLogoPinLook(p);}
   else L.circleMarker([x.lat,x.lng],_prPinStyle(i,true)).addTo(_prOppMap).bindTooltip(tip,{direction:'top',offset:[0,-6]});
@@ -12661,16 +12661,21 @@ function _prOppsView(d,cos){
 function _prComingFiltered(d){
   const r=d.profile.radius_km||100,q=_prOppQ.trim().toLowerCase();
   return _prComingBase(d).filter(c=>_prTypeOk(c)
-    &&(!q||[c.address,c.council,c.council_ref,c.id,...(c.types||[])].some(x=>String(x||'').toLowerCase().includes(q))))
+    &&(!q||[c.address,c.council,c.council_ref,c.id,c.client,...(c.types||[])].some(x=>String(x||'').toLowerCase().includes(q))))
     .sort((a,b)=>(b.cost||0)-(a.cost||0));
 }
 const _prComingName=c=>_prAddrName(c,c.id);
+// The client of a development application. The Planning Portal's open data doesn't name the applicant, so it's
+// what the user found (usually on the council's DA tracker) and added.
+const _prComLogo=(c,cos,size)=>c.client?_prLogo(_prFindCo(cos,c.client)||{name:c.client},size)
+  :`<span class="pr-logo pr-logo-none" style="width:${size}px;height:${size}px" title="Client not added yet"></span>`;
 function _prComingListHTML(d,list){
   if(!d.coming.length)return`<div class="pr-empty">No upcoming development applications yet.<br>Find opportunities adds DAs over ${_prMoney(d.profile.auto.da_min)} inside your radius. A DA comes before a builder is appointed.</div>`;
   if(!list.length)return'<div class="pr-empty">Nothing matches these filters.</div>';
+  const cos=_prCompanies(d);
   return list.map(c=>{const km=_prKm(c);return`<div class="pr-li ${c.id===_prComSel?'sel':''}" onclick="_prComSel='${esc(c.id)}';renderProspect()">
-    <div style="min-width:0"><div class="pr-li-name">${_prMark('verified')}<span class="pr-ellipsis">${esc(_prComingName(c))}</span></div>
-    <div class="pr-li-sub" style="margin-left:26px">${esc([_prDevSummary(c),km!=null?km+' km':''].filter(Boolean).join(' · '))}</div></div>
+    <div style="display:flex;gap:12px;align-items:center;min-width:0">${_prComLogo(c,cos,34)}<div style="min-width:0"><div class="pr-li-name">${_prMark('verified')}<span class="pr-ellipsis">${esc(_prComingName(c))}</span></div>
+    <div class="pr-li-sub" style="margin-left:26px">${esc([c.client||'Client not added',_prDevSummary(c),km!=null?km+' km':''].filter(Boolean).join(' · '))}</div></div></div>
     <div class="pr-li-r"><div class="pr-val">${_prMoney(c.cost)}</div><div class="pr-sub" style="margin-top:4px">${esc(c.status||'')}</div></div></div>`;}).join('');
 }
 function _prComingDetail(d,c){
@@ -12678,6 +12683,11 @@ function _prComingDetail(d,c){
   const km=_prKm(c),kv=(k,v)=>`<div class="k">${k}</div><div class="v">${v||'<span class="pr-sub">—</span>'}</div>`;
   const pl=(v,w)=>v?`${v} ${w}${v!==1?'s':''}`:'';
   const size=[pl(c.dwellings,'dwelling'),pl(c.storeys,'storey'),pl(c.lots,'lot')].filter(Boolean).join(' · ');
+  const co=c.client?_prFindCo(_prCompanies(d),c.client):null,id=esc(c.id);
+  const find=`<a class="pr-link" onclick="_prComFind('${id}')" title="Copies the council’s application number and opens a search for the council’s DA tracker">Find the applicant</a>`;
+  const client=c.client
+    ?`${esc(c.client)} <span class="pr-sub">added by you${c.client_at?' '+fmtDate(c.client_at):''}</span> ${co?`<a class="pr-link" onclick="_prGo('cos','${co.id}')">Open company</a> `:''}<a class="pr-link" onclick="_prComClientEdit('${id}')">Change</a>`
+    :`<span class="pr-sub">Not in the Planning Portal’s data.</span> ${find} · <a class="pr-link" onclick="_prComClientEdit('${id}')">Add client</a>`;
   return`<div class="card pr-sticky pr-view">
     <div style="display:flex;justify-content:space-between;gap:12px;align-items:flex-start">
       <div style="min-width:0"><div class="pr-h">${esc(_prComingName(c))}</div><div class="pr-sub" style="margin-top:3px">${esc(c.council||'')}${km!=null?` · ${km} km from office`:''}</div></div>
@@ -12685,9 +12695,9 @@ function _prComingDetail(d,c){
     </div>
     ${_prSiteMapHTML(c)}
     <div class="pr-section">Development application</div>
-    <div class="pr-kv">${kv('Application',esc(c.id)+(c.council_ref?` · council ref ${esc(c.council_ref)}`:''))}${kv('Status',esc(c.status))}${kv('Lodged',c.lodged?fmtDate(c.lodged):'')}${kv('Value',c.cost?`${fmtAUD(c.cost)} <span class="pr-sub">applicant’s estimate</span>`:'')}${kv('Development',esc((c.types||[]).join(', ')))}${size?kv('Size',esc(size)):''}</div>
+    <div class="pr-kv"><div class="k">Client (applicant)</div><div class="v" id="pr-com-client">${client}</div>${kv('Application',esc(c.id)+(c.council_ref?` · council ref ${esc(c.council_ref)}`:''))}${kv('Status',esc(c.status))}${kv('Lodged',c.lodged?fmtDate(c.lodged):'')}${kv('Value',c.cost?`${fmtAUD(c.cost)} <span class="pr-sub">applicant’s estimate</span>`:'')}${kv('Development',esc((c.types||[]).join(', ')))}${size?kv('Size',esc(size)):''}</div>
     <div class="pr-section">What happens next</div>
-    <div class="pr-text">This is the planning approval stage, so a builder usually isn’t appointed yet. The open data doesn’t name the applicant. Track it and Prospect adds the builder when the construction certificate is lodged.</div>
+    <div class="pr-text">This is the planning approval stage, so a builder usually isn’t appointed yet. The Planning Portal’s open data doesn’t name the applicant, but the council’s DA tracker usually does: use Find the applicant, then add them as the client. Track it and Prospect adds the builder when the construction certificate is lodged.</div>
     <div class="pr-section">Source</div>
     <div class="pr-src"><a href="${esc(PR_FEED_SRC.da)}" target="_blank" rel="noopener">${icon('link')} <span class="pr-ellipsis">NSW Planning Portal · development application ${esc(c.id)}</span></a><span class="pr-sub" style="white-space:nowrap">planningportal.nsw.gov.au</span></div>
     <div class="pr-actions">
@@ -12700,9 +12710,33 @@ window._prComTrack=id=>{
   const d=_prGet(),c=d.coming.find(x=>x.id===id);if(!c)return;
   const k=_prSiteOf(c);let o=d.opportunities.find(x=>x.feed_key===k);
   if(!o){o=_prFeedOpp(c,'da',c.seen_at||today(),new Date().toISOString());o.status='saved';d.opportunities.unshift(o);}
+  if(c.client&&!o.client)o.client=c.client;
   d.feeds.seen[k]=today();d.coming=d.coming.filter(x=>x.id!==id);
   _prSave(d);_prOppSel=o.id;_prOppStatus='active';_prOppQ='';
   toast('Tracking it. Prospect adds the builder when the construction certificate is lodged.','success');renderProspect();
+};
+// Copies the council's application number and searches for that council's DA tracker, where the applicant is usually named.
+window._prComFind=id=>{
+  const c=_prGet().coming.find(x=>x.id===id);if(!c)return;
+  const ref=c.council_ref||c.id;
+  try{navigator.clipboard.writeText(ref).catch(()=>{});}catch(e){}
+  window.open('https://www.google.com/search?q='+encodeURIComponent(`${c.council||''} DA tracker ${ref}`.trim()),'_blank','noopener');
+  toast(`Copied ${ref}. Paste it into the council’s DA tracker to see the applicant.`,'success');
+};
+window._prComClientEdit=id=>{
+  const el=document.getElementById('pr-com-client'),c=_prGet().coming.find(x=>x.id===id);if(!el||!c)return;
+  const names=[...new Set(_prCompanies(_prGet()).map(x=>x.name))].sort();
+  el.innerHTML=`<div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center"><input id="pr-com-client-in" class="form-input pr-mini" style="min-width:200px" list="pr-co-names" placeholder="Applicant or developer" value="${esc(c.client||'')}" onkeydown="if(event.key==='Enter')_prComClientSave('${esc(id)}');if(event.key==='Escape')renderProspect()">
+    <button class="btn btn-blue btn-xs" onclick="_prComClientSave('${esc(id)}')">Save</button><button class="btn btn-ghost btn-xs" onclick="renderProspect()">Cancel</button></div>
+    <datalist id="pr-co-names">${names.map(n=>`<option value="${esc(n)}">`).join('')}</datalist>`;
+  const i=document.getElementById('pr-com-client-in');if(i){i.focus();i.select();}
+};
+window._prComClientSave=id=>{
+  const d=_prGet(),c=d.coming.find(x=>x.id===id),i=document.getElementById('pr-com-client-in');if(!c||!i)return;
+  const v=i.value.trim().replace(/\s+/g,' ').slice(0,120);
+  if(v){c.client=v;c.client_at=today();}else{delete c.client;delete c.client_at;}
+  _prSave(d);renderProspect();if(v&&!_prLogoBusy)setTimeout(_prLogoAuto,300);
+  if(v)toast(`Client saved: ${v}.`,'success');
 };
 window._prComHide=id=>{const d=_prGet();d.coming=d.coming.filter(x=>x.id!==id);_prSave(d);_prComSel=null;toast('Hidden. It won’t come back.','success');renderProspect();};
 // Planning Portal facts on a job from the feed.
@@ -13105,6 +13139,7 @@ async function _prLogoAuto(){
   // Then builders (and clients) on opportunities that aren't in Companies: the busiest near you first, up to 120 more names.
   const cap=jobs.length+120,more=_prBuilders(d,cos).filter(b=>!b.co).map(b=>b.name);
   d.opportunities.forEach(o=>{const n=o.status!=='dismissed'&&(o.hc||o.client);if(n&&!_prFindCo(cos,n))more.push(n);});
+  (d.coming||[]).forEach(c=>{if(c.client&&!_prFindCo(cos,c.client))more.push(c.client);});
   for(const n of more){if(jobs.length>=cap)break;want({name:n});}
   if(!jobs.length)return;
   _prLogoBusy=true;_prLogoBtnUpdate();
