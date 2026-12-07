@@ -793,6 +793,12 @@ html:has(#pr-mapcard.pr-full){overflow:hidden}
 .pr-src+.pr-src{border-top:1px solid rgba(255,255,255,.04)}
 .pr-src a{color:#93C5FD;text-decoration:none;display:inline-flex;gap:6px;align-items:center;min-width:0}
 .pr-filters{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:14px}
+.pr-types{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin:-4px 0 14px}
+.pr-types>.pr-sub{margin-right:2px}
+.pr-tchip{font-family:inherit;font-size:.74rem;padding:4px 11px;border-radius:99px;border:1px solid var(--border);background:rgba(255,255,255,.03);color:var(--muted);cursor:pointer;transition:all .15s ease}
+.pr-tchip span{opacity:.6;margin-left:2px}
+.pr-tchip:hover{color:var(--text)}
+.pr-tchip.on{background:rgba(59,130,246,.16);border-color:rgba(59,130,246,.55);color:#DBEAFE}
 .pr-filters .form-input{width:auto;min-width:190px;padding:7px 11px;font-size:.8rem}
 .pr-legend{margin-left:auto;display:flex;gap:12px;font-size:.74rem;color:var(--muted2)}
 .pr-legend span{display:inline-flex;gap:5px;align-items:center}
@@ -12334,7 +12340,9 @@ function renderProspect(){
   if(!_prLogoBusy)setTimeout(_prLogoAuto,400);
 }
 window._prGo=(v,id)=>{
-  if(v==='opps'&&id){_prOppSel=id;_prOppStatus='active';_prInside=false;_prOppQ='';}
+  if(v==='opps'&&id){_prOppSel=id;_prOppStatus='active';_prInside=false;_prOppQ='';
+    // A job opened from the map or a list must be in the list, so a job-type filter that hides it is cleared.
+    const o=_prGet().opportunities.find(x=>x.id===id);if(o&&!_prTypeOk(o)){_prOppTypes.clear();try{localStorage.setItem('ap_pr_types','[]');}catch(e){}}}
   if(v==='cos'&&id){_prCoSel=id;_prCoStage=null;_prCoQ='';_prCoMode='list';}
   _prView=v;renderProspect();window.scrollTo(0,0);
 };
@@ -12574,11 +12582,43 @@ document.addEventListener('keydown',e=>{
 });
 
 /* ---------- Opportunities ---------- */
+// Job types, grouped from the Planning Portal's development types and the building use it gives. A mixed-use job can
+// be in more than one group. Generic steps (new structure, demolition, alterations, signage) don't count towards any.
+const PR_JOB_TYPES=[
+  ['res','Residential',/dwelling|residential|housing|shop top|co-living|build-to-rent|boarding house|seniors|independent living|group home|manor house|dual occupancy|semi-(?:attached|detached)|attached dwelling|apartment|manufactured home|moveable dwelling|exhibition home/i],
+  ['com','Commercial & retail',/commercial|retail|office|\bshops?\b|shopping|business premises|food and drink|restaurant|cafe|\bpub\b|club|small bar|hotel|motel|tourist|function centre|entertainment|amusement|supermarket|kiosk|\bmarket\b|service station|highway service|vehicle sales|garden centre|hardware|medical centre|health consulting|veterinary/i],
+  ['ind','Industrial & warehouse',/industr|warehouse|distribution|storage|depot|freight|vehicle repair|body repair|automotive|truck|waste|liquid fuel|rural supplies/i],
+  ['dc','Data centres',/data ?cent/i],
+  ['soc','Schools, health & community',/educational|school|tertiary|universit|child ?care|early education|community facilit|health services|hospital|aged care|class 9[abc]\b|place of (?:public )?worship|emergency services|recreation|sporting|public reserve/i],
+  ['civ','Civil & infrastructure',/subdivision|infrastructure|earthworks|retaining wall|driveway|hard stand|stormwater|secondary road|electricity generating|solar farm|battery|telecommunications|jetty|boat launching|mooring|environmental protection|pathways and paving|extractive|\bport\b/i],
+];
+// Strata and community title subdivisions divide a building into titles, so they aren't civil work.
+const _prJobKeys=x=>{const t=[...(x.types||[]),x.use||''].join(' | ').replace(/strat(?:um|a)[^|;]*?subdivision|community title subdivision/gi,'');const k=PR_JOB_TYPES.filter(g=>g[2].test(t)).map(g=>g[0]);return k.length?k:['other'];};
+let _prOppTypes=new Set();try{_prOppTypes=new Set(JSON.parse(localStorage.getItem('ap_pr_types')||'[]'));}catch(e){}
+const _prTypeOk=x=>!_prOppTypes.size||_prJobKeys(x).some(k=>_prOppTypes.has(k));
+window._prToggleType=k=>{
+  if(k==='all')_prOppTypes.clear();else if(_prOppTypes.has(k))_prOppTypes.delete(k);else _prOppTypes.add(k);
+  try{localStorage.setItem('ap_pr_types',JSON.stringify([..._prOppTypes]));}catch(e){}
+  renderProspect();
+};
+// The job-type chips, with how many of the jobs in the current list (status and radius, before the search) are in each.
+function _prTypeChipsHTML(items){
+  const n={};items.forEach(x=>_prJobKeys(x).forEach(k=>n[k]=(n[k]||0)+1));
+  const chips=[...PR_JOB_TYPES.map(g=>[g[0],g[1]]),['other','Other or not given']].filter(([k])=>n[k]||_prOppTypes.has(k));
+  return`<div class="pr-types"><span class="pr-sub">Job type</span>
+    <button class="pr-tchip${_prOppTypes.size?'':' on'}" onclick="_prToggleType('all')">All</button>
+    ${chips.map(([k,l])=>`<button class="pr-tchip${_prOppTypes.has(k)?' on':''}" onclick="_prToggleType('${k}')">${esc(l)} <span>${n[k]||0}</span></button>`).join('')}</div>`;
+}
+// The jobs in the current status, inside the radius if that's ticked.
+function _prOppBase(d){
+  const r=d.profile.radius_km||100;
+  return d.opportunities.filter(o=>(_prOppStatus==='active'?o.status!=='dismissed':o.status===_prOppStatus)&&(!_prInside||(_prKm(o)!=null&&_prKm(o)<=r)));
+}
+function _prComingBase(d){const r=d.profile.radius_km||100;return d.coming.filter(c=>!_prInside||(_prKm(c)!=null&&_prKm(c)<=r));}
 function _prOppFiltered(d){
   const r=d.profile.radius_km||100,q=_prOppQ.trim().toLowerCase();
-  return d.opportunities.filter(o=>(_prOppStatus==='active'?o.status!=='dismissed':o.status===_prOppStatus)
-    &&(!_prInside||(_prKm(o)!=null&&_prKm(o)<=r))
-    &&(!q||[o.name,o.client,o.hc,o.location,o.use,o.council,...(o.feed_ids||[])].some(x=>String(x||'').toLowerCase().includes(q))));
+  return _prOppBase(d).filter(o=>_prTypeOk(o)
+    &&(!q||[o.name,o.client,o.hc,o.location,o.use,o.council,...(o.types||[]),...(o.feed_ids||[])].some(x=>String(x||'').toLowerCase().includes(q))));
 }
 // The company an opportunity's logo belongs to: the builder, or for a job added without one, the client.
 function _prOppCo(o,cos){const n=o.hc||o.client||'';return n?_prFindCo(cos,n)||{name:n}:null;}
@@ -12611,6 +12651,7 @@ function _prOppsView(d,cos){
       <label class="pr-toggle"><input type="checkbox" ${_prInside?'checked':''} onchange="_prInside=this.checked;renderProspect()"> Inside ${r} km only</label>
       <div class="pr-legend">${['verified','ai','lead'].map(k=>`<span>${_prMark(k)} ${PR_LBL[k][1].slice(2)}</span>`).join('')}</div>
     </div>
+    ${_prTypeChipsHTML(coming?_prComingBase(d):_prOppBase(d))}
     <div class="pr-split">
       <div class="card" style="padding:8px 18px" id="pr-opp-list">${listHTML}</div>
       <div>${detail}</div>
@@ -12619,7 +12660,7 @@ function _prOppsView(d,cos){
 /* ---------- Coming up: development applications (no builder yet) ---------- */
 function _prComingFiltered(d){
   const r=d.profile.radius_km||100,q=_prOppQ.trim().toLowerCase();
-  return d.coming.filter(c=>(!_prInside||(_prKm(c)!=null&&_prKm(c)<=r))
+  return _prComingBase(d).filter(c=>_prTypeOk(c)
     &&(!q||[c.address,c.council,c.council_ref,c.id,...(c.types||[])].some(x=>String(x||'').toLowerCase().includes(q))))
     .sort((a,b)=>(b.cost||0)-(a.cost||0));
 }
