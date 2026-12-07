@@ -799,6 +799,13 @@ html:has(#pr-mapcard.pr-full){overflow:hidden}
 .pr-rel-st span{display:block;font-size:.66rem;color:var(--muted2);margin-top:1px;line-height:1.3}
 .pr-rel-lines{font-size:.76rem;color:var(--muted);line-height:1.6;margin-top:8px}
 .pr-rel-sub{font-size:.66rem;font-weight:600;color:var(--muted2);margin:12px 0 2px}
+.pr-ai-empty{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;padding:10px 12px;border:1px dashed var(--border);border-radius:10px}
+.pr-ai-empty .pr-sub{flex:1;min-width:200px}
+.pr-ai-sum{font-size:.84rem;font-weight:600;color:var(--text);line-height:1.5;margin-top:9px}
+.pr-ai-h{font-size:.66rem;font-weight:600;color:var(--muted2);margin:12px 0 4px}
+.pr-ai-list{margin:6px 0 0;padding-left:18px;font-size:.8rem;color:var(--text);line-height:1.5}
+.pr-ai-list li+li{margin-top:5px}
+.pr-ai-list .pr-sub{font-size:.72rem;margin-top:1px}
 .pr-why-tag{display:inline-block;font-size:.66rem;padding:1px 7px;margin:2px 5px 2px 0;border-radius:99px;background:rgba(0,168,136,.12);color:#5EEAD4;border:1px solid rgba(0,168,136,.3)}
 @media (max-width:600px){.pr-rel-stats{grid-template-columns:repeat(2,minmax(0,1fr))}}
 .pr-src{display:flex;justify-content:space-between;gap:10px;font-size:.78rem;padding:7px 0}
@@ -12708,6 +12715,8 @@ function _prComingDetail(d,c){
     ${_prSiteMapHTML(c)}
     <div class="pr-section">Development application</div>
     <div class="pr-kv"><div class="k">Client (applicant)</div><div class="v" id="pr-com-client">${client}</div>${kv('Application',esc(c.id)+(c.council_ref?` · council ref ${esc(c.council_ref)}`:''))}${kv('Status',esc(c.status))}${kv('Lodged',c.lodged?fmtDate(c.lodged):'')}${kv('Value',c.cost?`${fmtAUD(c.cost)} <span class="pr-sub">applicant’s estimate</span>`:'')}${kv('Development',esc((c.types||[]).join(', ')))}${size?kv('Size',esc(size)):''}</div>
+    <div class="pr-section">Fit for Astrea</div>
+    ${_prAiFitHTML(c,'da')}
     <div class="pr-section">Relationship path</div>
     ${_prRelHTML(d,cos,c,true)}
     <div class="pr-section">Similar past jobs</div>
@@ -12718,6 +12727,7 @@ function _prComingDetail(d,c){
     <div class="pr-src"><a href="${esc(PR_FEED_SRC.da)}" target="_blank" rel="noopener">${icon('link')} <span class="pr-ellipsis">NSW Planning Portal · development application ${esc(c.id)}</span></a><span class="pr-sub" style="white-space:nowrap">planningportal.nsw.gov.au</span></div>
     <div class="pr-actions">
       <button class="btn btn-blue btn-sm" onclick="_prComTrack('${esc(c.id)}')">${icon('star')} Track as opportunity</button>
+      ${c.client?`<button class="btn btn-outline btn-sm pr-ai" onclick="_prEoiOpen('da','${esc(c.id)}')">${CLAUDE_ICON_SVG}${c.eoi?.sent_at?'EOI sent '+fmtDate(c.eoi.sent_at):c.eoi?'Open EOI draft':'Draft EOI'}</button>`:''}
       <button class="btn btn-ghost btn-sm" style="color:var(--red);margin-left:auto" title="Hide this application. It won’t come back." onclick="_prComHide('${esc(c.id)}')">Hide</button>
     </div>
   </div>`;
@@ -12727,6 +12737,9 @@ window._prComTrack=id=>{
   const k=_prSiteOf(c);let o=d.opportunities.find(x=>x.feed_key===k);
   if(!o){o=_prFeedOpp(c,'da',c.seen_at||today(),new Date().toISOString());o.status='saved';d.opportunities.unshift(o);}
   if(c.client&&!o.client)o.client=c.client;
+  // The fit check and any draft come across too.
+  if(c.ai_fit&&!o.ai_fit){o.ai_fit=c.ai_fit;if(!o.fit){o.fit=c.ai_fit.fit;o.fit_by='ai';}}
+  if(c.eoi&&!o.eoi)o.eoi=c.eoi;
   d.feeds.seen[k]=today();d.coming=d.coming.filter(x=>x.id!==id);
   _prSave(d);_prOppSel=o.id;_prOppStatus='active';_prOppQ='';
   toast('Tracking it. Prospect adds the builder when the construction certificate is lodged.','success');renderProspect();
@@ -12905,6 +12918,205 @@ window._prAddParty=(id,r)=>{
   const d=_prGet(),x=d.opportunities.find(o=>o.id===id)||d.coming.find(c=>c.id===id);if(!x)return;
   if(r==='hc'&&x.hc)_prAddBuilder(x.hc,x.builder_legal);else if(x.client)_prAddBuilder(x.client,'','');
 };
+
+/* ---------- AI: fit check and expressions of interest, through the app's "claude" Edge Function ---------- */
+const PR_AI_MODEL='claude-opus-5-5';
+let _prAiBusy={};
+const _prJob=(kind,id)=>{const d=_prGet();return kind==='da'?d.coming.find(c=>c.id===id):d.opportunities.find(o=>o.id===id);};
+// One Claude call that must answer in the given JSON shape. The API key stays in Supabase.
+async function _prAiJSON(system,user,schema,maxTokens){
+  const resp=await _aiFetch({method:'POST',body:JSON.stringify({model:PR_AI_MODEL,max_tokens:maxTokens||8000,system,
+    messages:[{role:'user',content:user}],output_config:{effort:'medium',format:{type:'json_schema',schema}}})});
+  let j=null;try{j=await resp.json();}catch(e){}
+  if(!resp.ok)throw new Error(j?.error?.message||'Claude error '+resp.status);
+  if(j?.stop_reason==='refusal')throw new Error('Claude declined this one. Try again, or check the job details.');
+  if(j?.stop_reason==='max_tokens')throw new Error('Claude’s reply was cut short. Try again.');
+  const t=(j?.content||[]).filter(b=>b.type==='text').map(b=>b.text).join('');
+  try{return JSON.parse(t);}catch(e){throw new Error('Claude’s reply couldn’t be read. Try again.');}
+}
+// What the app knows about Astrea: the Company profile, plant, certificates and tender record.
+function _prAstreaFacts(d){
+  const p=d.profile,projs=DB.getProjects().filter(x=>x.lifecycle_status!=='deleted');
+  const won=projs.filter(x=>PR_WON.includes(x.status)).length,lost=projs.filter(x=>x.status==='lost').length,by={};
+  projs.forEach(x=>{const k=x.project_type?_prTypeLabel(x.project_type):'Type not set',t=by[k]||(by[k]={n:0,w:0,l:0,v:[]});t.n++;
+    if(PR_WON.includes(x.status)){t.w++;if(_prPVal(x))t.v.push(_prPVal(x));}if(x.status==='lost')t.l++;});
+  const services=p.services.length?p.services:_prAutoServices(),size=[p.min_value?'from '+fmtAUD(p.min_value):'',p.max_value?'up to '+fmtAUD(p.max_value):''].filter(Boolean).join(' ');
+  const show=projs.filter(x=>x.status==='completed'&&!(p.showcase_hidden||[]).includes(x.id)).sort((a,b)=>_prPVal(b)-_prPVal(a)).slice(0,10);
+  return[`Astrea Civil: a civil and structural subcontractor. Office: ${_OFFICE.addr}. Works within ${p.radius_km} km.`,
+    `About (Astrea’s own words): ${p.about||'not written yet'}`,
+    `Services: ${services.join(', ')||'not set'}`,
+    `Preferred package size: ${size||'not set'}`,
+    `Target industries: ${p.industries.join(', ')||'not set'}`,
+    `Plant and equipment: ${[..._prAutoPlant(),...p.plant_extra].join(', ')||'not listed'}`,
+    `Current certifications, licences and prequalifications: ${_prAutoCerts().join(', ')||'none recorded'}`,
+    `Tender record: ${projs.length} tenders, ${won} won, ${lost} lost.`,
+    `By work type: ${Object.entries(by).map(([k,t])=>`${k}: ${t.n} tendered, ${t.w} won, ${t.l} lost${t.v.length?`, won packages ${_prMoney(Math.min(...t.v))} to ${_prMoney(Math.max(...t.v))}`:''}`).join('; ')||'none'}`,
+    `Completed projects Astrea is happy to name: ${show.map(x=>`${x.name} (${x.client||'client not recorded'}${_prPVal(x)?', '+_prMoney(_prPVal(x)):''})`).join('; ')||'none'}`].join('\n');
+}
+function _prJobFacts(x,kind){
+  const L=[],add=(k,v)=>{if(v!=null&&v!==''&&v!==0)L.push(`${k}: ${v}`);};
+  add('Job',kind==='da'?_prComingName(x):x.name);add('Location',x.location||_prAddrName(x));add('Distance from Astrea’s office',_prKm(x)!=null?_prKm(x)+' km':'');
+  add('Stage',kind==='da'?'Development application (planning approval). A builder usually isn’t appointed yet.':x.stage);
+  add('Builder (head contractor)',x.hc);add('Client or applicant',x.client);
+  add('Building use',x.use);add('Development types',(x.types||[]).join('; '));
+  add('Storeys',x.storeys);add('Units',x.units);add('Dwellings',x.dwellings);add('Lots',x.lots);
+  add('Declared value of the whole development (applicant’s estimate, not Astrea’s package)',x.cost?fmtAUD(x.cost):'');
+  if(!x.src)add('Value noted by Astrea',x.value);add('Packages noted by Astrea',(x.packages||[]).join(', '));
+  add('Lodged',x.lodged?fmtDate(x.lodged):'');add('Council',x.council);add('Planning Portal status',kind==='da'?x.status:x.pp_status);
+  add('Astrea’s own notes on this job',x.why);
+  return L.join('\n');
+}
+function _prRelFacts(d,cos,x){
+  const ps=_prParties(cos,x);if(!ps.length)return'No builder or client named yet.';
+  return ps.map(p=>{const c=p.co;if(!c)return`${p.role} ${p.name}: new to Astrea. No tenders, contacts or activity recorded.`;
+    const pr=c.projects,w=pr.filter(q=>PR_WON.includes(q.status)).length,l=pr.filter(q=>q.status==='lost').length,cts=_prCoContacts(d,c);
+    const a=d.activities.filter(v=>v.company_id===c.id).sort((m,n)=>String(n.date).localeCompare(String(m.date)))[0];
+    return`${p.role} ${c.name}: ${pr.length} tenders with Astrea, ${w} won, ${l} lost.${pr.length?' Recent: '+pr.slice(0,4).map(q=>`${q.name} (${STATUS_LABELS[q.status]||q.status}${_prPVal(q)?', '+_prMoney(_prPVal(q)):''})`).join('; ')+'.':''} ${cts.length?'Contacts: '+cts.map(t=>t.contact_person+(t.role?' ('+t.role+')':'')).join(', ')+'.':'No contacts recorded.'} ${a?`Last contact: ${a.type} on ${fmtDate(a.date)}.`:'No calls, emails or meetings logged.'}`;}).join('\n');
+}
+function _prSimFacts(cos,x){
+  const s=_prSimilar(cos,x).slice(0,6);
+  return s.length?s.map(r=>`${r.p.name}: client ${r.p.client||'not recorded'}, ${r.p.project_type?_prTypeLabel(r.p.project_type):'type not set'}, ${STATUS_LABELS[r.p.status]||r.p.status}${_prPVal(r.p)?', '+_prMoney(_prPVal(r.p)):''}. Matched on: ${r.why.join(', ')}.`).join('\n'):'None of Astrea’s projects match this job yet.';
+}
+const PR_FIT_SCHEMA={type:'object',additionalProperties:false,required:['fit','summary','reasons','packages','risks','unknowns','next_step'],properties:{
+  fit:{type:'string',enum:PR_FITS},summary:{type:'string'},
+  reasons:{type:'array',items:{type:'object',additionalProperties:false,required:['point','evidence'],properties:{point:{type:'string'},evidence:{type:'string'}}}},
+  packages:{type:'array',items:{type:'string'}},risks:{type:'array',items:{type:'string'}},unknowns:{type:'array',items:{type:'string'}},next_step:{type:'string'}}};
+const PR_AI_RULES='Use only the facts given. Never invent projects, people, values, awards, plant or capabilities. If something that matters isn’t given, say it’s unknown. The declared value is the whole development’s cost, not the civil package; Astrea’s project values are its own package values, so don’t compare the two directly. Write plain Australian English in short sentences for a busy estimator.';
+window._prFitCheck=async(kind,id)=>{
+  const key='fit:'+id;if(_prAiBusy[key])return;
+  const d=_prGet(),cos=_prCompanies(d),x=_prJob(kind,id);if(!x)return;
+  _prAiBusy[key]=true;renderProspect();
+  try{
+    const res=await _prAiJSON(`You judge how well construction jobs around Sydney fit Astrea Civil, a civil and structural subcontractor, so its estimators know which to chase. ${PR_AI_RULES}`,
+`ASTREA
+${_prAstreaFacts(d)}
+
+ASTREA’S HISTORY WITH THIS JOB’S BUILDER AND CLIENT
+${_prRelFacts(d,cos,x)}
+
+ASTREA’S MOST SIMILAR PAST JOBS
+${_prSimFacts(cos,x)}
+
+THE JOB
+${_prJobFacts(x,kind)}
+
+TASK
+Rate how well this job fits Astrea as one of:
+- Strong: very likely has civil packages Astrea does, inside its area, and Astrea has a way in (a builder or client it has tendered for or won with) or close past work.
+- Good: likely suitable work in the area, but a weaker way in or less matching history.
+- Moderate: some suitable work is possible but uncertain, or there’s no clear way in.
+- Low: little civil work likely for Astrea, or outside its services, size or area.
+Then give: a one-sentence summary; 2 to 5 reasons, each with the fact it rests on; the civil packages a job like this usually has that match Astrea’s services (likely, not confirmed); up to 3 risks or doubts; up to 3 unknowns that would change the rating; one practical next step.`,PR_FIT_SCHEMA);
+    const y=_prJob(kind,id);if(!y)return;
+    y.ai_fit={...res,at:new Date().toISOString(),model:PR_AI_MODEL};
+    if(kind!=='da'&&(!y.fit||y.fit_by==='ai')){y.fit=res.fit;y.fit_by='ai';}
+    _prSave(_prGet());toast(`Fit checked: ${res.fit}.`,'success');
+  }catch(e){toast('Fit check failed: '+e.message,'error');}
+  finally{delete _prAiBusy[key];renderProspect();}
+};
+function _prAiFitHTML(x,kind){
+  const a=x.ai_fit,busy=_prAiBusy['fit:'+x.id];
+  const btn=`<button class="btn btn-outline btn-sm pr-ai" onclick="_prFitCheck('${kind}','${esc(x.id)}')"${busy?' disabled':''}>${busy?'<span class="pr-spin"></span> Checking fit…':CLAUDE_ICON_SVG+(a?'Check again':'Check fit')}</button>`;
+  if(!a)return`<div class="pr-ai-empty"><div class="pr-sub" style="line-height:1.5">Claude compares this job with your Company profile, your tenders with the builder and client, and your similar past jobs.${busy?' This takes up to a minute.':''}</div>${btn}</div>`;
+  const list=(h,arr)=>arr&&arr.length?`<div class="pr-ai-h">${h}</div><ul class="pr-ai-list">${arr.map(v=>`<li>${esc(v)}</li>`).join('')}</ul>`:'';
+  return`<div class="pr-why">
+    <div style="display:flex;justify-content:space-between;gap:8px;align-items:center;flex-wrap:wrap"><div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap">${_prFitPill(a.fit)}${_prLbl('ai')}</div><span class="pr-sub">Checked ${fmtDate(a.at)}</span></div>
+    <div class="pr-ai-sum">${esc(a.summary)}</div>
+    ${a.reasons?.length?`<ul class="pr-ai-list">${a.reasons.map(r=>`<li>${esc(r.point)}${r.evidence?`<div class="pr-sub">${esc(r.evidence)}</div>`:''}</li>`).join('')}</ul>`:''}
+    ${a.packages?.length?`<div class="pr-ai-h">Likely packages for Astrea</div><div class="pr-chips">${a.packages.map(p=>`<span class="pr-chip">${esc(p)}</span>`).join('')}</div>`:''}
+    ${list('Doubts',a.risks)}${list('Unknown',a.unknowns)}
+    ${a.next_step?`<div class="pr-ai-h">Next step</div><div class="pr-text">${esc(a.next_step)}</div>`:''}
+    ${kind!=='da'&&x.fit&&x.fit_by!=='ai'&&x.fit!==a.fit?`<div class="pr-sub" style="margin-top:8px">You rated it ${esc(x.fit)}. Your rating is the one used on the map.</div>`:''}
+    <div style="margin-top:12px">${btn}</div></div>`;
+}
+
+/* ---------- Expression of interest: drafted by Claude, sent by you ---------- */
+const PR_EOI_SCHEMA={type:'object',additionalProperties:false,required:['subject','body'],properties:{subject:{type:'string'},body:{type:'string'}}};
+// Who it can go to: the contacts of the job's builder and client, or either company's team.
+function _prEoiTargets(d,cos,x){
+  const out=[];_prParties(cos,x).forEach(p=>{
+    if(p.co)_prCoContacts(d,p.co).forEach(t=>out.push({v:'ct:'+t.id,label:`${t.contact_person}${t.role?' ('+t.role+')':''} · ${p.co.name}`,name:t.contact_person,role:t.role,email:t.email,co:p.co.name,party:p}));
+    out.push({v:'co:'+p.r,label:`${p.name} · ${p.role.toLowerCase()} (no named contact)`,name:'',role:'',email:'',co:p.name,party:p});
+  });
+  return out;
+}
+window._prEoiOpen=(kind,id)=>{
+  const d=_prGet(),cos=_prCompanies(d),x=_prJob(kind,id);if(!x)return;
+  const ts=_prEoiTargets(d,cos,x),e=x.eoi||{};
+  if(!ts.length){toast('Add the builder or client first, so the draft has someone to go to.','warning');return;}
+  showModal({title:'Draft expression of interest',wide:true,body:`
+    <div class="email-meta"><strong>${esc(kind==='da'?_prComingName(x):x.name)}</strong>${_prKm(x)!=null?` &nbsp;·&nbsp; ${_prKm(x)} km from the office`:''}${x.ai_fit?` &nbsp;·&nbsp; ${esc(x.ai_fit.fit)} fit`:''}</div>
+    <div class="form-row"><div class="form-group"><label class="form-label">To</label><select class="form-input" id="pr-eoi-to">${ts.map(t=>`<option value="${esc(t.v)}"${e.to===t.v?' selected':''}>${esc(t.label)}</option>`).join('')}</select></div>
+      <div class="form-group"><label class="form-label">Type</label><select class="form-input" id="pr-eoi-type"><option value="eoi"${e.type!=='intro'?' selected':''}>Expression of interest</option><option value="intro"${e.type==='intro'?' selected':''}>Short introduction</option></select></div></div>
+    <div class="form-group"><label class="form-label">Anything to mention <span style="font-weight:400;color:var(--muted2)">(optional)</span></label><input class="form-input" id="pr-eoi-note" value="${esc(e.note||'')}" placeholder="e.g. available from March, mention our TfNSW prequalification"></div>
+    <button class="btn btn-outline btn-sm pr-ai" id="pr-eoi-gen" onclick="_prEoiWrite('${kind}','${esc(id)}')">${CLAUDE_ICON_SVG}${e.body?'Write again':'Write draft'}</button>
+    <div class="form-group" style="margin-top:14px"><label class="form-label">Subject</label><input class="form-input" id="email-subject" value="${esc(e.subject||'')}" placeholder="Press Write draft"></div>
+    <div class="form-group"><label class="form-label">Body</label><textarea class="form-input email-body-ta" id="email-body" placeholder="Press Write draft">${esc(e.body||'')}</textarea></div>
+    <div class="form-hint">A draft only. Check every detail before you send it from your own email. Claude only uses what’s in your app, so anything it couldn’t confirm is left out.</div>`,
+    actions:`<button class="btn btn-outline" data-action="close-modal">Close</button>
+      <button class="btn btn-outline btn-sm" data-action="copy-email">📋 Copy</button>
+      <button class="btn btn-outline btn-sm" onclick="_prEoiMail('${kind}','${esc(id)}')">Open in email</button>
+      <button class="btn btn-blue btn-sm" onclick="_prEoiSent('${kind}','${esc(id)}')" title="Logs the email against the company, so the relationship path shows it">I’ve sent it</button>`});
+};
+window._prEoiWrite=async(kind,id)=>{
+  const key='eoi:'+id;if(_prAiBusy[key])return;
+  const d=_prGet(),cos=_prCompanies(d),x=_prJob(kind,id);if(!x)return;
+  const to=document.getElementById('pr-eoi-to')?.value,type=document.getElementById('pr-eoi-type')?.value||'eoi',note=(document.getElementById('pr-eoi-note')?.value||'').trim().slice(0,400);
+  const t=_prEoiTargets(d,cos,x).find(v=>v.v===to);if(!t)return;
+  const btn=document.getElementById('pr-eoi-gen');if(btn){btn.disabled=true;btn.innerHTML='<span class="pr-spin"></span> Writing… up to a minute';}
+  _prAiBusy[key]=true;
+  const a=x.ai_fit;
+  try{
+    const res=await _prAiJSON(`You write expressions of interest and introduction emails for Astrea Civil, a Sydney civil and structural subcontractor, to builders and developers. ${PR_AI_RULES} Leave out anything you can’t support from the facts. Use square brackets only for a detail the sender must fill in, and at most two. Sound like a real estimator: direct, friendly, no hype. Don’t use “I hope this email finds you well”, “I trust”, “kindly”, “at your earliest convenience”, “please don’t hesitate”, “leverage” or “synergy”.`,
+`ASTREA
+${_prAstreaFacts(d)}
+
+ASTREA’S HISTORY WITH THIS JOB’S BUILDER AND CLIENT
+${_prRelFacts(d,cos,x)}
+
+ASTREA’S MOST SIMILAR PAST JOBS
+${_prSimFacts(cos,x)}
+
+THE JOB
+${_prJobFacts(x,kind)}
+${a?`\nFIT CHECK (AI, ${a.fit}): ${a.summary} Likely packages: ${(a.packages||[]).join(', ')||'not given'}.`:''}
+
+WRITE
+${type==='intro'?'A short introduction email, 80 to 130 words.':'An expression of interest email, 150 to 250 words.'}
+To: ${t.name?`${t.name}${t.role?', '+t.role:''}, ${t.co}`:`the team at ${t.co} (no named contact)`}, the ${t.party.role.toLowerCase()} on this job.
+- Name the job and say why Astrea is writing now.
+- Say which civil packages Astrea would like to price, from its services and the likely packages.
+- If Astrea has tendered for or won work with this company, say so plainly and name the job. If not, introduce Astrea in one or two sentences.
+- Mention one to three relevant past jobs from the lists above by name. Only named projects from those lists.
+- Mention a certification or prequalification only if it’s listed and relevant.
+- Ask to be added to the tender list for the civil packages, and who to send pricing to.
+${note?`- Also mention: ${note}\n`:''}- Greet with “Hi ${t.name?String(t.name).split(/\s+/)[0]:'team'},”. Before the sign-off, add one short line saying they can reply if they’d rather not hear from Astrea. End with “Kind regards,” on its own line, with no name or signature after it (the email footer has those).
+Return the subject and the body. Use \\n for line breaks in the body.`,PR_EOI_SCHEMA,6000);
+    const y=_prJob(kind,id);if(!y)return;
+    y.eoi={subject:res.subject,body:res.body,to,type,note,at:new Date().toISOString()};_prSave(_prGet());
+    const s=document.getElementById('email-subject'),b=document.getElementById('email-body');if(s)s.value=res.subject;if(b)b.value=res.body;
+    toast('Draft written. Check it before you send.','success');
+  }catch(e){toast('Draft failed: '+e.message,'error');}
+  finally{delete _prAiBusy[key];const g=document.getElementById('pr-eoi-gen');if(g){g.disabled=false;g.innerHTML=CLAUDE_ICON_SVG+'Write again';}}
+};
+const _prEoiNow=()=>({subject:document.getElementById('email-subject')?.value||'',body:document.getElementById('email-body')?.value||'',to:document.getElementById('pr-eoi-to')?.value||''});
+window._prEoiMail=(kind,id)=>{
+  const d=_prGet(),x=_prJob(kind,id),n=_prEoiNow();if(!x)return;
+  if(!n.body.trim()){toast('Write a draft first.','warning');return;}
+  const t=_prEoiTargets(d,_prCompanies(d),x).find(v=>v.v===n.to);
+  window.location.href='mailto:'+encodeURIComponent(t?.email||'')+'?subject='+encodeURIComponent(n.subject)+'&body='+encodeURIComponent(n.body);
+};
+// Logs the sent email against the company (adding it to Companies if it's new), so the relationship path shows it.
+window._prEoiSent=(kind,id)=>{
+  const d=_prGet(),x=_prJob(kind,id),n=_prEoiNow();if(!x)return;
+  if(!n.body.trim()){toast('Write a draft first.','warning');return;}
+  const t=_prEoiTargets(d,_prCompanies(d),x).find(v=>v.v===n.to);if(!t)return;
+  let c=t.party.co?_prEnsureCo(d,t.party.co.id):null;
+  if(!c){c={id:uid(),name:_prTidyCo(t.party.name),aliases:[],type:t.party.r==='hc'?'Head contractor':'',website:'',stage:0,rel:'',notes:'',created_at:new Date().toISOString()};d.companies.push(c);}
+  d.activities.push({id:uid(),company_id:c.id,type:'Email',date:today(),text:`Sent ${n.subject?'“'+n.subject+'”':'an expression of interest'} for ${kind==='da'?_prComingName(x):x.name}${t.name?' to '+t.name:''}.`});_prBumpStage(c,'Email');
+  x.eoi={...(x.eoi||{}),...n,sent_at:today()};
+  _prSave(d);closeModal();toast(`Logged against ${c.name}.`,'success');renderProspect();
+};
 function _prOppDetail(d,cos,o){
   if(!o)return`<div class="card"><div class="pr-empty">${d.opportunities.length?'Select an opportunity to see the details.':'Each opportunity shows its client, head contractor, stage, the packages that suit Astrea, why it fits, contacts, the next step and where it came from.'}</div></div>`;
   const km=_prKm(o),src=o.sources||[],co=_prFindCo(cos,o.client),hc=_prFindCo(cos,o.hc);
@@ -12922,7 +13134,8 @@ function _prOppDetail(d,cos,o){
     <div class="pr-section">Packages for Astrea</div>
     ${o.packages?.length?`<div class="pr-chips">${o.packages.map(p=>`<span class="pr-chip">${esc(p)}</span>`).join('')}</div>`:'<div class="pr-sub">None listed.</div>'}
     <div class="pr-section">Why it fits</div>
-    ${o.fit||o.why?`<div class="pr-why"><div>${_prFitPill(o.fit)}</div>${o.why?`<div class="pr-why-t">${esc(o.why)}</div>`:''}</div>`:'<div class="pr-sub">Not assessed yet.</div>'}
+    ${(o.fit&&o.fit_by!=='ai')||o.why?`<div class="pr-why" style="margin-bottom:10px;background:rgba(255,255,255,.03);border-color:var(--border)"><div style="display:flex;gap:6px;align-items:center">${o.fit&&o.fit_by!=='ai'?_prFitPill(o.fit):''}<span class="pr-sub">Your rating and notes</span></div>${o.why?`<div class="pr-why-t">${esc(o.why)}</div>`:''}</div>`:''}
+    ${_prAiFitHTML(o,'opp')}
     <div class="pr-section">Relationship path</div>
     ${_prRelHTML(d,cos,o)}
     <div class="pr-section">Similar past jobs</div>
@@ -12942,13 +13155,13 @@ function _prOppDetail(d,cos,o){
     <div class="pr-actions" style="margin-top:8px;padding-top:0;border-top:none">
       ${src.length?`<button class="btn btn-ghost btn-sm" onclick="_prOppChecked('${o.id}')">${icon('check')} Checked today</button>`:''}
       <button class="btn btn-ghost btn-sm" onclick="_prOppToProject('${o.id}')">Invited? Create project</button>
-      ${_prAiBtn('Draft intro email')}
+      <button class="btn btn-outline btn-sm pr-ai" onclick="_prEoiOpen('opp','${o.id}')">${CLAUDE_ICON_SVG}${o.eoi?.sent_at?'EOI sent '+fmtDate(o.eoi.sent_at):o.eoi?'Open EOI draft':'Draft EOI'}</button>
       ${o.status==='dismissed'?`<button class="btn btn-ghost btn-sm" style="margin-left:auto" onclick="_prOppSet('${o.id}','status','new')">Restore</button>`:`<button class="btn btn-ghost btn-sm" style="color:var(--red);margin-left:auto" onclick="_prOppSet('${o.id}','status','dismissed')">Dismiss</button>`}
       <button class="btn btn-ghost btn-sm" style="color:var(--red)" title="Delete opportunity" onclick="_prOppDelete('${o.id}')">${icon('trash')}</button>
     </div>
   </div>`;
 }
-window._prOppSet=(id,field,val)=>{const d=_prGet(),o=d.opportunities.find(x=>x.id===id);if(!o)return;o[field]=val;_prSave(d);if(field==='status')toast(val==='dismissed'?'Opportunity dismissed.':'Opportunity restored.','success');renderProspect();};
+window._prOppSet=(id,field,val)=>{const d=_prGet(),o=d.opportunities.find(x=>x.id===id);if(!o)return;o[field]=val;if(field==='fit')o.fit_by=val?'you':'';_prSave(d);if(field==='status')toast(val==='dismissed'?'Opportunity dismissed.':'Opportunity restored.','success');renderProspect();};
 window._prOppToggleSave=id=>{const d=_prGet(),o=d.opportunities.find(x=>x.id===id);if(!o)return;o.status=o.status==='saved'?'new':'saved';_prSave(d);renderProspect();};
 window._prOppChecked=id=>{
   const d=_prGet(),o=d.opportunities.find(x=>x.id===id);if(!o)return;
@@ -13004,6 +13217,7 @@ window._prOppSave=id=>{
   const d=_prGet();let o=id?d.opportunities.find(x=>x.id===id):null;const isNew=!o;
   if(!o){o={id:uid(),status:'new',created_at:new Date().toISOString()};d.opportunities.unshift(o);}
   const more=(o.sources||[]).slice(1),wasVer=o.label==='verified';
+  if(g('pr-o-fit')!==(o.fit||''))o.fit_by=g('pr-o-fit')?'you':'';
   Object.assign(o,{name,location:g('pr-o-loc'),lat:_prLoc?_prLoc.lat:null,lng:_prLoc?_prLoc.lng:null,client:g('pr-o-client'),hc:g('pr-o-hc'),
     stage:g('pr-o-stage'),value:g('pr-o-value'),packages:g('pr-o-pk').split(',').map(s=>s.trim()).filter(Boolean),fit:g('pr-o-fit'),
     priority:g('pr-o-pri')||'Medium',why:g('pr-o-why'),next:g('pr-o-next'),sources:url?[{url,title:g('pr-o-st')},...more]:more,
