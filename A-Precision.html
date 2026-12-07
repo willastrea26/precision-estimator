@@ -761,7 +761,9 @@ html:has(#pr-mapcard.pr-full){overflow:hidden}
 .pr-office-key{display:inline-block;width:9px;height:9px;margin:0 1px;border-width:2px}
 /* Logo pins (zoomed in close): the logo inside a ring in the pin's colour. Leaflet's own image rules are overridden. */
 .pr-lpin{background:none;border:none;transition:opacity .15s ease}
-.pr-lpin-in{width:38px;height:38px;box-sizing:border-box;border:3px solid var(--ring,#94A3B8);border-radius:12px;background:#0B1220;display:flex;align-items:center;justify-content:center;box-shadow:0 2px 8px rgba(0,0,0,.55);cursor:pointer}
+.pr-lpin.sm .pr-lpin-in{border-width:2px;border-radius:8px}
+.pr-lpin.sm .pr-logo{border-radius:5px;font-size:7px!important}
+.pr-lpin-in{width:100%;height:100%;box-sizing:border-box;border:3px solid var(--ring,#94A3B8);border-radius:12px;background:#0B1220;display:flex;align-items:center;justify-content:center;box-shadow:0 2px 8px rgba(0,0,0,.55);cursor:pointer}
 .pr-lpin.none .pr-lpin-in{border-style:dashed}
 .pr-lpin.out{opacity:.45}
 .pr-lpin:hover{opacity:1}
@@ -799,6 +801,7 @@ html:has(#pr-mapcard.pr-full){overflow:hidden}
 .pr-seg button:hover{color:var(--text)}
 .pr-seg button.on{background:rgba(59,130,246,.18);color:#93C5FD;box-shadow:inset 0 0 0 1px rgba(59,130,246,.45)}
 .pr-toggle{display:inline-flex;align-items:center;gap:7px;font-size:.78rem;color:var(--muted);cursor:pointer;padding:6px 10px;border:1px solid var(--border);border-radius:9px}
+.pr-toggle.pr-toggle-sm{padding:3px 9px;font-size:.74rem;gap:6px}
 .pr-toggle input,.pr-check input{accent-color:var(--blue)}
 .pr-check{display:flex;gap:9px;align-items:center;font-size:.83rem;color:var(--text);padding:4px 0;cursor:pointer}
 .pr-mark{display:inline-flex;align-items:center;justify-content:center;width:18px;height:18px;border-radius:50%;font-size:.66rem;font-weight:800;flex-shrink:0}
@@ -12391,11 +12394,12 @@ function _prOverview(d,cos){
   </div>
   <div class="pr-main">
     <div class="card" id="pr-mapcard">
-      <div class="pr-cardhead"><div><div class="pr-cardtitle">Service area</div><div class="pr-sub">Opportunities around the office in North Ryde · zoom in close to see builders’ logos</div></div>
+      <div class="pr-cardhead"><div><div class="pr-cardtitle">Service area</div><div class="pr-sub">Opportunities around the office in North Ryde</div></div>
         <div class="pr-seg" id="pr-mapseg"><button data-s="map" class="${_prMapStyle==='map'?'on':''}" onclick="_prSetMapStyle('map')">Map</button><button data-s="sat" class="${_prMapStyle==='sat'?'on':''}" onclick="_prSetMapStyle('sat')">Satellite</button></div></div>
       <div class="pr-mapbox"><div id="pr-map"></div><div class="pr-maphint" id="pr-maphint">Hold ${_PR_MAC?'⌘':'Ctrl'} and scroll to zoom, or open full screen</div></div>
       <div class="pr-radius"><span>Radius</span><input type="range" min="25" max="300" step="5" value="${r}" oninput="_prSetRadius(this.value)" onchange="_prSettleRadius()"><b id="pr-rad-val">${r} km</b></div>
       <div class="pr-legend"><span>Colour by</span><div class="pr-seg pr-seg-sm" id="pr-pinseg">${PR_PIN_MODES.map(([k,l])=>`<button data-m="${k}" class="${mode===k?'on':''}" onclick="_prSetPinMode('${k}')">${l}</button>`).join('')}</div>
+        <label class="pr-toggle pr-toggle-sm" title="Show builders’ logos on the pins at every zoom. When off, they show only when you zoom in close."><input type="checkbox" ${_prLogoAll?'checked':''} onchange="_prSetLogoAll(this.checked)"> Logos</label>
         <div class="pr-keys" id="pr-keys">${_prKeysHTML(d,mode,cos)}</div></div>
     </div>
     <div class="card">
@@ -12479,6 +12483,7 @@ function _prInitMap(d){
   });
   _prRestyle(d);
   _prMap.on('zoomend',_prLogoPins);
+  _prLogoPins();
   // No zoom animation here: a re-render straight after (say, when the Planning Portal check finishes) would remove the map mid-animation.
   _prMap.fitBounds(_prRadiusBounds(r),{padding:[14,14],animate:false});
 }
@@ -12495,28 +12500,35 @@ function _prRestyle(d){
   const b=_prBest(d,cos),set=(id,h)=>{const e=document.getElementById(id);if(e)e.innerHTML=h;};
   set('pr-rad-val',r+' km');set('pr-rad-title',r+' km');set('pr-rad-count',b.count);set('pr-best',b.rows);set('pr-keys',_prKeysHTML(d,mode,cos));
 }
-// Zoomed in close, each pin shows the builder's logo (the client's, for a job added without a builder), ringed in its
-// "Colour by" colour. Further out they'd pile on top of each other, so they stay dots. Jobs with no builder stay dots.
+// Each pin can show the builder's logo (the client's, for a job added without a builder), ringed in its "Colour by"
+// colour. With the Logos switch on they show at every zoom, smaller when zoomed out; with it off, only zoomed in close.
+// Jobs with no builder stay dots.
 const PR_LOGO_ZOOM=13;
-const _prLogoPinIcon=p=>L.divIcon({className:'pr-lpin',html:`<div class="pr-lpin-in">${_prLogo(p.lc,30)}</div>`,iconSize:[38,38]});
+let _prLogoAll=true;try{_prLogoAll=localStorage.getItem('ap_pr_logos')!=='off';}catch(e){}
+const _prLogoPinSize=z=>z>=PR_LOGO_ZOOM?38:z>=11?30:24;
+const _prLogoPinIcon=p=>{const s=p.sz||38;return L.divIcon({className:'pr-lpin'+(s<30?' sm':''),html:`<div class="pr-lpin-in">${_prLogo(p.lc,s-8)}</div>`,iconSize:[s,s]});};
 function _prLogoPinLook(p){
   const el=p.lm&&p.lm.getElement&&p.lm.getElement();if(!el)return;
   el.classList.toggle('out',!p.inside);el.classList.toggle('none',!(p.i&&p.i.col));
   el.style.setProperty('--ring',p.i&&p.i.col||'#94A3B8');
 }
 function _prLogoPins(){
-  if(!_prMap)return;const close=_prMap.getZoom()>=PR_LOGO_ZOOM;
+  if(!_prMap)return;const z=_prMap.getZoom(),show=_prLogoAll||z>=PR_LOGO_ZOOM,sz=_prLogoPinSize(z);
   Object.values(_prPins).forEach(p=>{
     if(!p.lc)return;
-    if(close&&!(p.lm&&_prMap.hasLayer(p.lm))){
+    const on=p.lm&&_prMap.hasLayer(p.lm);
+    if(show&&(!on||p.sz!==sz)){
+      p.sz=sz;
       if(!p.lm){
-        p.lm=L.marker([p.o.lat,p.o.lng],{icon:_prLogoPinIcon(p),riseOnHover:true,zIndexOffset:p.z||0}).bindTooltip(p.tip,{direction:'top',offset:[0,-18]});
+        p.lm=L.marker([p.o.lat,p.o.lng],{icon:_prLogoPinIcon(p),riseOnHover:true,zIndexOffset:p.z||0}).bindTooltip(p.tip,{direction:'top',offset:[0,-sz/2]});
         p.lm.on('click',()=>_prGo('opps',p.o.id));
-      }else p.lm.setIcon(_prLogoPinIcon(p)); // the logo may have been found since
-      _prMap.removeLayer(p.m);p.lm.addTo(_prMap);_prLogoPinLook(p);
-    }else if(!close&&p.lm&&_prMap.hasLayer(p.lm)){_prMap.removeLayer(p.lm);p.m.addTo(_prMap);}
+      }else{p.lm.setIcon(_prLogoPinIcon(p));const t=p.lm.getTooltip();if(t)t.options.offset=L.point(0,-sz/2);} // new size; the logo may also have been found since
+      if(!on){_prMap.removeLayer(p.m);p.lm.addTo(_prMap);}
+      _prLogoPinLook(p);
+    }else if(!show&&on){_prMap.removeLayer(p.lm);p.m.addTo(_prMap);}
   });
 }
+window._prSetLogoAll=v=>{_prLogoAll=!!v;try{localStorage.setItem('ap_pr_logos',v?'on':'off');}catch(e){}_prLogoPins();};
 window._prSetPinMode=k=>{
   _prPinPick=k;try{localStorage.setItem('ap_pr_pin',k);}catch(e){}
   document.querySelectorAll('#pr-pinseg button').forEach(b=>b.classList.toggle('on',b.dataset.m===k));
