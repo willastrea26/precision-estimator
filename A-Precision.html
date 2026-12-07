@@ -789,6 +789,18 @@ html:has(#pr-mapcard.pr-full){overflow:hidden}
 .pr-section{font-size:.62rem;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.1em;margin:18px 0 8px}
 .pr-why{padding:11px 13px;border-radius:10px;background:rgba(139,92,246,.06);border:1px solid rgba(139,92,246,.2)}
 .pr-why-t{font-size:.8rem;color:var(--text);line-height:1.6;margin-top:7px;white-space:pre-wrap}
+.pr-way{display:flex;gap:9px;align-items:flex-start;font-size:.8rem;line-height:1.55;color:var(--text);padding:10px 12px;border-radius:10px;background:rgba(59,130,246,.07);border:1px solid rgba(59,130,246,.22)}
+.pr-way>svg{width:15px;height:15px;flex-shrink:0;margin-top:2px;color:#93C5FD}
+.pr-rel{border:1px solid var(--border);border-radius:10px;padding:12px 14px;margin-top:10px}
+.pr-rel-h{display:flex;gap:10px;align-items:center}
+.pr-rel-stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin:12px 0 2px}
+.pr-rel-st{background:rgba(255,255,255,.03);border-radius:8px;padding:7px 9px;min-width:0}
+.pr-rel-st b{display:block;font-size:.95rem;color:var(--text);font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pr-rel-st span{display:block;font-size:.66rem;color:var(--muted2);margin-top:1px;line-height:1.3}
+.pr-rel-lines{font-size:.76rem;color:var(--muted);line-height:1.6;margin-top:8px}
+.pr-rel-sub{font-size:.66rem;font-weight:600;color:var(--muted2);margin:12px 0 2px}
+.pr-why-tag{display:inline-block;font-size:.66rem;padding:1px 7px;margin:2px 5px 2px 0;border-radius:99px;background:rgba(0,168,136,.12);color:#5EEAD4;border:1px solid rgba(0,168,136,.3)}
+@media (max-width:600px){.pr-rel-stats{grid-template-columns:repeat(2,minmax(0,1fr))}}
 .pr-src{display:flex;justify-content:space-between;gap:10px;font-size:.78rem;padding:7px 0}
 .pr-src+.pr-src{border-top:1px solid rgba(255,255,255,.04)}
 .pr-src a{color:#93C5FD;text-decoration:none;display:inline-flex;gap:6px;align-items:center;min-width:0}
@@ -12683,7 +12695,7 @@ function _prComingDetail(d,c){
   const km=_prKm(c),kv=(k,v)=>`<div class="k">${k}</div><div class="v">${v||'<span class="pr-sub">—</span>'}</div>`;
   const pl=(v,w)=>v?`${v} ${w}${v!==1?'s':''}`:'';
   const size=[pl(c.dwellings,'dwelling'),pl(c.storeys,'storey'),pl(c.lots,'lot')].filter(Boolean).join(' · ');
-  const co=c.client?_prFindCo(_prCompanies(d),c.client):null,id=esc(c.id);
+  const cos=_prCompanies(d),co=c.client?_prFindCo(cos,c.client):null,id=esc(c.id);
   const find=`<a class="pr-link" onclick="_prComFind('${id}')" title="Copies the council’s application number and opens a search for the council’s DA tracker">Find the applicant</a>`;
   const client=c.client
     ?`${esc(c.client)} <span class="pr-sub">added by you${c.client_at?' '+fmtDate(c.client_at):''}</span> ${co?`<a class="pr-link" onclick="_prGo('cos','${co.id}')">Open company</a> `:''}<a class="pr-link" onclick="_prComClientEdit('${id}')">Change</a>`
@@ -12696,6 +12708,10 @@ function _prComingDetail(d,c){
     ${_prSiteMapHTML(c)}
     <div class="pr-section">Development application</div>
     <div class="pr-kv"><div class="k">Client (applicant)</div><div class="v" id="pr-com-client">${client}</div>${kv('Application',esc(c.id)+(c.council_ref?` · council ref ${esc(c.council_ref)}`:''))}${kv('Status',esc(c.status))}${kv('Lodged',c.lodged?fmtDate(c.lodged):'')}${kv('Value',c.cost?`${fmtAUD(c.cost)} <span class="pr-sub">applicant’s estimate</span>`:'')}${kv('Development',esc((c.types||[]).join(', ')))}${size?kv('Size',esc(size)):''}</div>
+    <div class="pr-section">Relationship path</div>
+    ${_prRelHTML(d,cos,c,true)}
+    <div class="pr-section">Similar past jobs</div>
+    ${_prSimilarHTML(cos,c)}
     <div class="pr-section">What happens next</div>
     <div class="pr-text">This is the planning approval stage, so a builder usually isn’t appointed yet. The Planning Portal’s open data doesn’t name the applicant, but the council’s DA tracker usually does: use Find the applicant, then add them as the client. Track it and Prospect adds the builder when the construction certificate is lodged.</div>
     <div class="pr-section">Source</div>
@@ -12747,10 +12763,105 @@ function _prFeedFacts(o){
     ${o.update_note?`<div class="pr-note">${icon('alert')} ${esc(o.update_note)}</div>`:''}
     <div class="pr-kv">${o.use?kv('Building use',esc(_prCap(o.use))):''}${o.types?.length?kv('Development',esc(o.types.join(', '))):''}${size?kv('Size',esc(size)):''}${kv('Declared value',o.cost?`${fmtAUD(o.cost)} <span class="pr-sub">applicant’s estimate</span>`:'')}${kv('Lodged',o.lodged?fmtDate(o.lodged)+(o.pp_status?' · '+esc(o.pp_status):''):'')}${kv('Council',esc(o.council))}${kv('Planning Portal no.',esc((o.feed_ids||[]).join(', ')))}${o.builder_legal&&o.builder_legal.toLowerCase()!==String(o.hc||'').toLowerCase()?kv('Builder’s legal name',esc(o.builder_legal)):''}</div>`;
 }
+
+/* ---------- Relationship path and similar past jobs: only from your own Projects, Contacts and activity log ---------- */
+const _prWinRate=(w,l)=>w+l?Math.round(100*w/(w+l))+'%':'—';
+const _prPVal=p=>+(p.awarded_value||p.estimated_value)||0;
+const _prPl=(n,w,ws)=>`${n} ${n===1?w:(ws||w+'s')}`;
+// The builder and client on a job, matched to your companies where they're known. A company named in both roles shows once.
+function _prParties(cos,x){
+  const out=[];
+  [[x.hc,'hc'],[x.client,'client']].forEach(([n,r])=>{
+    n=String(n||'').trim();if(!n||/^(not (yet )?appointed|tba|tbc|unknown)\b/i.test(n))return;
+    const co=_prFindCo(cos,n),k=co?co.id:'n:'+_prBKey(n),same=out.find(p=>p.k===k);
+    if(same){same.role='Builder and client';same.roles.push(r);return;}
+    out.push({k,r,roles:[r],role:r==='hc'?'Builder':x.hc?'Client':'Client (applicant)',name:co?co.name:_prTidyCo(n),co});
+  });
+  return out;
+}
+// One line on the best way in, from the facts below it.
+function _prWayIn(ps){
+  const b=ps.find(p=>p.roles.includes('hc')),cl=ps.find(p=>p.roles.includes('client')&&p!==b);
+  const n=p=>p&&p.co?p.co.projects.length:0,w=p=>p&&p.co?p.co.won:0;
+  const who=p=>{const c=p.co?_prCoContacts(_prGet(),p.co).find(x=>x.contact_person):null;return c?` ${esc(c.contact_person)}${c.role?' ('+esc(c.role)+')':''} is in your Contacts.`:'';};
+  if(b&&w(b))return`<b>Strongest path: ${esc(b.name)}.</b> You’ve won ${_prPl(w(b),'job')} with them.${who(b)}`;
+  if(b&&n(b))return`<b>You know ${esc(b.name)}.</b> ${_prPl(n(b),'tender')} with them, none won yet.${who(b)}`;
+  if(cl&&n(cl))return`<b>Path through the client.</b> ${b?(b.co?`You haven’t tendered for ${esc(b.name)} yet, but y`:`${esc(b.name)} is new to you, but y`):'Y'}ou’ve tendered for ${esc(cl.name)} ${n(cl)===1?'once':n(cl)+' times'}${w(cl)?(n(cl)===1?' and won':` and won ${w(cl)}`):''}.${b?' They could put you forward to the builder.':''}${who(cl)}`;
+  if(b&&b.co)return`<b>${esc(b.name)} is in your companies</b> but you haven’t tendered for them yet.${who(b)||' Add their estimating contact.'}`;
+  if(b)return`<b>No existing link.</b> ${esc(b.name)} is new to you. Add them to Companies and find their estimating contact.`;
+  if(cl)return cl.co?`<b>${esc(cl.name)} is in your companies</b> but you haven’t tendered for them yet.`:`<b>No existing link.</b> ${esc(cl.name)} is new to you.`;
+  return'';
+}
+function _prPartyHTML(d,cos,p,x){
+  const c=p.co,ps=c?c.projects:[],won=ps.filter(q=>PR_WON.includes(q.status)),lost=ps.filter(q=>q.status==='lost'),open=ps.filter(q=>PR_OPEN.includes(q.status));
+  const acts=c&&!c.auto?d.activities.filter(a=>a.company_id===c.id).sort((a,b)=>String(b.date).localeCompare(String(a.date))):[];
+  const contacts=c?_prCoContacts(d,c):[];
+  const bb=p.roles.includes('hc')?_prBuilders(d,cos).find(b=>(c&&b.co&&b.co.id===c.id)||b.key===_prBKey(p.name)):null;
+  const others=bb?bb.jobs.filter(o=>o.id!==x.id):[];
+  const tag=ps.length?'<span class="badge badge-green">Your client</span>':c?'<span class="badge badge-blue">In your companies</span>':'<span class="badge badge-amber">New to you</span>';
+  const st=(v,l)=>`<div class="pr-rel-st"><b>${v}</b><span>${l}</span></div>`;
+  const lines=[];
+  if(won.length)lines.push(`Won ${fmtAUD(won.reduce((s,q)=>s+_prPVal(q),0))} of work with them`);
+  if(open.length)lines.push(`${_prPl(open.length,'tender')} open now`);
+  if(acts[0])lines.push(`Last contact: ${esc(acts[0].type)} ${fmtDate(acts[0].date)}${acts[0].text?` · “${esc(String(acts[0].text).slice(0,80))}${String(acts[0].text).length>80?'…':''}”`:''}`);
+  else if(c)lines.push('No calls, emails or meetings logged with them');
+  if(others.length)lines.push(`Also on ${_prPl(others.length,'other job')} near you · ${_prMoney(others.reduce((s,o)=>s+(+o.cost||0),0))} · last 90 days`);
+  return`<div class="pr-rel">
+    <div class="pr-rel-h">${_prLogo(c||{name:p.name},30)}<div style="min-width:0;flex:1"><div class="pr-li-name" style="flex-wrap:wrap;row-gap:3px"><span>${esc(p.name)}</span>${tag}</div>
+      <div class="pr-li-sub">${p.role}${c&&c.rel?' · '+esc(c.rel)+' relationship':''}</div></div>
+      ${c?`<a class="pr-link" style="flex-shrink:0" onclick="_prGo('cos','${c.id}')">Open company</a>`:`<a class="pr-link" style="flex-shrink:0" onclick="_prAddParty('${esc(x.id)}','${p.r}')">Add to Companies</a>`}</div>
+    ${ps.length?`<div class="pr-rel-stats">${st(ps.length,ps.length===1?'tender':'tenders')}${st(won.length,'won')}${st(_prWinRate(won.length,lost.length),won.length+lost.length?`win rate · ${won.length} of ${won.length+lost.length} decided`:'win rate · none decided')}${st(fmtDate(ps[0].created_at)||'—','last tender')}</div>`
+      :`<div class="pr-sub" style="margin-top:8px">No tenders with them in your Projects.</div>`}
+    ${lines.length?`<div class="pr-rel-lines">${lines.map(l=>`<div>${l}</div>`).join('')}</div>`:''}
+    ${ps.length?`<div class="pr-rel-sub">Recent tenders</div>${ps.slice(0,3).map(q=>`<div class="pr-li" onclick="navigate('project/${q.id}')"><div style="min-width:0"><div class="pr-li-name"><span class="pr-ellipsis">${esc(q.name)}</span></div><div class="pr-li-sub">${q.created_at?fmtDate(q.created_at):''}</div></div><div class="pr-li-r" style="display:flex;gap:8px;align-items:center">${statusBadge(q.status)}<span class="aud" style="color:var(--text)">${_prPVal(q)?_prMoney(_prPVal(q)):''}</span></div></div>`).join('')}${ps.length>3?`<a class="pr-link" style="font-size:.74rem" onclick="_prGo('cos','${c.id}')">All ${ps.length} tenders</a>`:''}`:''}
+    ${c?`<div class="pr-rel-sub">Who to talk to</div>${contacts.length?contacts.map(_prContactRow).join(''):`<div class="pr-sub">No contacts yet. <a class="pr-link" onclick="_prContactForm('${c.id}')">Add contact</a></div>`}`:''}
+  </div>`;
+}
+function _prRelHTML(d,cos,x,isDA){
+  const ps=_prParties(cos,x);
+  if(!ps.length)return`<div class="pr-sub">${isDA?'Add the client above to see your history with them.':'No builder or client named yet. Add them with Edit to see your history with them.'}</div>`;
+  return`<div class="pr-way">${icon('link')}<div>${_prWayIn(ps)}</div></div>${ps.map(p=>_prPartyHTML(d,cos,p,x)).join('')}
+    <div class="pr-sub" style="margin-top:8px;font-size:.7rem">From your Projects, Contacts and activity log. Win rate is jobs won out of jobs decided (won or lost).</div>`;
+}
+// Work types in Projects, and words in a job's packages that mean the same work.
+const _PR_PTYPE_RE={drainage:/drain|stormwater|\bpits?\b|pipe/i,road:/road|pavement|kerb|asphalt/i,sewer:/sewer/i,water_main:/water ?main|potable|water reticulation/i,earthworks:/earthwork|excavat|bulk|cut and fill/i,culvert:/culvert/i,structural:/structur|concrete|retaining|slab|footing/i,electrical:/electric|conduit|lighting/i};
+// Kinds of job from a project's name and notes. The civil group is narrower than for Planning Portal jobs,
+// because nearly every Astrea project mentions stormwater, earthworks or a driveway.
+const _PR_PJOB=PR_JOB_TYPES.map(g=>g[0]==='civ'?[g[0],g[1],/subdivision|land release|infrastructure/i]:g);
+const _prProjJobKeys=p=>{const t=[p.name,p.notes].filter(Boolean).join(' | ');return _PR_PJOB.filter(g=>g[2].test(t)).map(g=>g[0]);};
+const PR_NEAR_KM=15;
+// Past projects like this job: same builder or client, same kind of job, same work, or nearby. Values aren't compared:
+// the Planning Portal gives the whole building's cost, while Projects hold the value of Astrea's package.
+function _prSimilar(cos,x){
+  const ps=_prParties(cos,x),by=new Map();ps.forEach(p=>p.co&&p.co.projects.forEach(q=>{if(!by.has(q.id))by.set(q.id,p);}));
+  const keys=new Set(_prJobKeys(x).filter(k=>k!=='other')),pk=(x.packages||[]).join(' ');
+  return DB.getProjects().filter(p=>p.lifecycle_status!=='deleted').map(p=>{
+    const why=[];let s=0;
+    const party=by.get(p.id);if(party){why.push(party.roles.includes('hc')?'Same builder':'Same client');s+=4;}
+    const jk=_prProjJobKeys(p).find(k=>keys.has(k));if(jk){why.push(PR_JOB_TYPES.find(g=>g[0]===jk)[1]);s+=2;}
+    if(pk&&_PR_PTYPE_RE[p.project_type]&&_PR_PTYPE_RE[p.project_type].test(pk)){why.push(_prTypeLabel(p.project_type)+' work');s+=2;}
+    if(x.lat!=null&&x.lng!=null&&p.location_lat!=null&&p.location_lng!=null){
+      const km=_haversineKm(x.lat,x.lng,+p.location_lat,+p.location_lng);
+      if(km<=PR_NEAR_KM){why.push(km<1?'Under 1 km away':Math.round(km)+' km away');s+=km<=5?2:1;}
+    }
+    return{p,why,s,won:PR_WON.includes(p.status)};
+  }).filter(r=>r.s).sort((a,b)=>(b.s-a.s)||(b.won-a.won)||String(b.p.created_at||'').localeCompare(String(a.p.created_at||'')));
+}
+function _prSimilarHTML(cos,x){
+  const all=_prSimilar(cos,x),top=all.slice(0,5);
+  if(!top.length)return`<div class="pr-sub">None of your Projects share this job’s builder, client or kind of job, or are within ${PR_NEAR_KM} km of the site.</div>`;
+  return top.map(r=>{const p=r.p;return`<div class="pr-li" onclick="navigate('project/${p.id}')"><div style="min-width:0"><div class="pr-li-name"><span class="pr-ellipsis">${esc(p.name)}</span></div>
+    <div class="pr-li-sub">${r.why.map(w=>`<span class="pr-why-tag">${esc(w)}</span>`).join('')}<span>${esc([p.client,p.project_type?_prTypeLabel(p.project_type):'',p.created_at?fmtDate(p.created_at):''].filter(Boolean).join(' · '))}</span></div></div>
+    <div class="pr-li-r" style="display:flex;gap:8px;align-items:center">${statusBadge(p.status)}<span class="aud" style="color:var(--text)">${_prPVal(p)?_prMoney(_prPVal(p)):''}</span></div></div>`;}).join('')
+    +`<div class="pr-sub" style="margin-top:8px;font-size:.7rem">${all.length>5?`Best 5 of ${all.length} matches. `:''}Matched on builder or client, kind of job (from the project’s name and notes), work type and distance (within ${PR_NEAR_KM} km). Values are Astrea’s package, so they aren’t compared with the whole job’s value.</div>`;
+}
+window._prAddParty=(id,r)=>{
+  const d=_prGet(),x=d.opportunities.find(o=>o.id===id)||d.coming.find(c=>c.id===id);if(!x)return;
+  if(r==='hc'&&x.hc)_prAddBuilder(x.hc,x.builder_legal);else if(x.client)_prAddBuilder(x.client,'','');
+};
 function _prOppDetail(d,cos,o){
   if(!o)return`<div class="card"><div class="pr-empty">${d.opportunities.length?'Select an opportunity to see the details.':'Each opportunity shows its client, head contractor, stage, the packages that suit Astrea, why it fits, contacts, the next step and where it came from.'}</div></div>`;
   const km=_prKm(o),src=o.sources||[],co=_prFindCo(cos,o.client),hc=_prFindCo(cos,o.hc);
-  const seen=new Set(),contacts=[co,hc].filter(Boolean).flatMap(c=>_prCoContacts(d,c).map(x=>({...x,company:c.name}))).filter(x=>!seen.has(x.id)&&seen.add(x.id));
   const fus=d.followups.filter(f=>f.opp_id===o.id&&!f.done_at);
   const kv=(k,v)=>`<div class="k">${k}</div><div class="v">${v||'<span class="pr-sub">—</span>'}</div>`;
   return`<div class="card pr-sticky pr-view">
@@ -12766,8 +12877,10 @@ function _prOppDetail(d,cos,o){
     ${o.packages?.length?`<div class="pr-chips">${o.packages.map(p=>`<span class="pr-chip">${esc(p)}</span>`).join('')}</div>`:'<div class="pr-sub">None listed.</div>'}
     <div class="pr-section">Why it fits</div>
     ${o.fit||o.why?`<div class="pr-why"><div>${_prFitPill(o.fit)}</div>${o.why?`<div class="pr-why-t">${esc(o.why)}</div>`:''}</div>`:'<div class="pr-sub">Not assessed yet.</div>'}
-    <div class="pr-section">Contacts</div>
-    ${contacts.length?contacts.map(_prContactRow).join(''):`<div class="pr-sub">No contacts for ${esc(o.client||o.hc||'this client')} yet. Add them on the company’s page. The app never guesses names or emails.</div>`}
+    <div class="pr-section">Relationship path</div>
+    ${_prRelHTML(d,cos,o)}
+    <div class="pr-section">Similar past jobs</div>
+    ${_prSimilarHTML(cos,o)}
     <div class="pr-section">Next action</div>
     <div class="pr-text">${o.next?esc(o.next):'<span class="pr-sub">Not set.</span>'}</div>
     ${fus.length?`<div class="pr-section">Follow-ups</div>${fus.map(f=>_prFuRow(d,f,true)).join('')}`:''}
@@ -12930,10 +13043,10 @@ function _prBuilderDetail(d,b){
   </div>`;
 }
 // Adds a builder as a company (or opens it if it's already there).
-window._prAddBuilder=(name,legal)=>{
+window._prAddBuilder=(name,legal,type='Head contractor')=>{
   const d=_prGet(),ex=_prFindCo(_prCompanies(d),name);
   if(ex){_prGo('cos',ex.id);return;}
-  const nm=_prTidyCo(name),c={id:uid(),name:nm,aliases:legal&&_prNorm(legal)!==_prNorm(nm)?[legal]:[],type:'Head contractor',website:'',stage:0,rel:'',notes:'',created_at:new Date().toISOString()};
+  const nm=_prTidyCo(name),c={id:uid(),name:nm,aliases:legal&&_prNorm(legal)!==_prNorm(nm)?[legal]:[],type,website:'',stage:0,rel:'',notes:'',created_at:new Date().toISOString()};
   d.companies.push(c);_prSave(d);toast(`${nm} added to Companies.`,'success');_prGo('cos',c.id);
 };
 window._prAddBuilderKey=key=>{const d=_prGet(),b=_prBuilders(d,_prCompanies(d)).find(x=>x.key===key);if(b)_prAddBuilder(b.name,(b.jobs.find(o=>o.builder_legal)||{}).builder_legal);};
