@@ -12779,9 +12779,54 @@ function _prParties(cos,x){
   });
   return out;
 }
+// The part of a company name that tells it apart: "FDC Construction (NSW) Pty Limited" and "FDC" are both "fdc".
+const _prCoreKey=s=>_prBKey(s).split(' ').filter(w=>w&&!_PR_CO_TAIL.test(w)).join(' ');
+// Your companies that may be the same business under another name. Only ever suggested: the user links them.
+function _prSameAs(cos,name){
+  const k=_prCoreKey(name);if(!k)return[];
+  const no=(_prGet().notsame||{})[_prBKey(name)]||[];
+  return cos.filter(c=>!no.includes(c.id)&&[c.name,...(c.aliases||[])].some(n=>_prCoreKey(n)===k));
+}
+// The name to link, from a job (builder or client) or from a builder in Active near you.
+function _prNameFrom(kind,ref,r){
+  const d=_prGet();
+  if(kind==='b'){const b=_prBuilders(d,_prCompanies(d)).find(x=>x.key===ref);return b?{name:b.name,legal:(b.jobs.find(o=>o.builder_legal)||{}).builder_legal||''}:null;}
+  const x=d.opportunities.find(o=>o.id===ref)||d.coming.find(c=>c.id===ref);if(!x)return null;
+  return r==='hc'?{name:x.hc||'',legal:x.builder_legal||''}:{name:x.client||'',legal:''};
+}
+function _prSameHTML(cos,name,kind,ref,r){
+  const m=_prSameAs(cos,name)[0],a=`'${kind}','${esc(ref)}','${r||''}'`;
+  return`<div class="pr-lcheck" style="margin-top:10px">${m
+    ?`<span>Same company as <b style="color:var(--text)">${esc(m.name)}</b>${m.projects.length?` (${_prPl(m.projects.length,'tender')} in your Projects)`:''}?</span><span style="display:flex;gap:6px"><button onclick="_prLinkCo('${esc(m.id)}',${a})">Yes, link them</button><button onclick="_prNotSame('${esc(m.id)}',${a})">No</button></span>`
+    :`<span>Already one of your companies under another name?</span><a class="pr-link" onclick="_prLinkPick(this,${a})">Link to a company</a>`}</div>`;
+}
+// Links a name to one of your companies by adding it to the company's "Also known as" names.
+window._prLinkCo=(coId,kind,ref,r)=>{
+  const n=_prNameFrom(kind,ref,r);if(!n||!n.name)return;
+  const d=_prGet(),c=_prEnsureCo(d,coId);if(!c)return;
+  c.aliases=c.aliases||[];
+  [n.name,n.legal].filter(Boolean).forEach(x=>{if(_prNorm(x)!==_prNorm(c.name)&&!c.aliases.some(a=>_prNorm(a)===_prNorm(x)))c.aliases.push(x);});
+  if(kind==='b')_prCoSel=c.id;
+  _prSave(d);toast(`${_prTidyCo(n.name)} is now linked to ${c.name}. To undo, edit ${c.name} and remove it from Also known as.`,'success');renderProspect();
+};
+window._prNotSame=(coId,kind,ref,r)=>{
+  const n=_prNameFrom(kind,ref,r);if(!n||!n.name)return;
+  const d=_prGet(),k=_prBKey(n.name);d.notsame=d.notsame||{};
+  const l=d.notsame[k]=d.notsame[k]||[];if(!l.includes(coId))l.push(coId);
+  _prSave(d);renderProspect();
+};
+window._prLinkPick=(el,kind,ref,r)=>{
+  const cos=_prCompanies(_prGet()).slice().sort((a,b)=>String(a.name).localeCompare(String(b.name)));
+  const s=document.createElement('select');s.className='form-input pr-mini';s.style.maxWidth='240px';
+  s.innerHTML='<option value="">Choose a company…</option>'+cos.map(c=>`<option value="${esc(c.id)}">${esc(c.name)}</option>`).join('');
+  s.onchange=()=>{if(s.value)_prLinkCo(s.value,kind,ref,r);};el.replaceWith(s);s.focus();
+};
 // One line on the best way in, from the facts below it.
-function _prWayIn(ps){
+function _prWayIn(ps,cos){
   const b=ps.find(p=>p.roles.includes('hc')),cl=ps.find(p=>p.roles.includes('client')&&p!==b);
+  // A name that may be one of your companies under another name comes first: the facts below depend on it.
+  const unsure=ps.find(p=>!p.co&&_prSameAs(cos,p.name).length);
+  if(unsure){const m=_prSameAs(cos,unsure.name)[0];return`<b>Check the name first.</b> ${esc(unsure.name)} may be ${esc(m.name)}${m.projects.length?`, who you’ve tendered for ${m.projects.length===1?'once':m.projects.length+' times'}`:', one of your companies'}. If it’s the same company, link them below.`;}
   const n=p=>p&&p.co?p.co.projects.length:0,w=p=>p&&p.co?p.co.won:0;
   const who=p=>{const c=p.co?_prCoContacts(_prGet(),p.co).find(x=>x.contact_person):null;return c?` ${esc(c.contact_person)}${c.role?' ('+esc(c.role)+')':''} is in your Contacts.`:'';};
   if(b&&w(b))return`<b>Strongest path: ${esc(b.name)}.</b> You’ve won ${_prPl(w(b),'job')} with them.${who(b)}`;
@@ -12810,6 +12855,7 @@ function _prPartyHTML(d,cos,p,x){
     <div class="pr-rel-h">${_prLogo(c||{name:p.name},30)}<div style="min-width:0;flex:1"><div class="pr-li-name" style="flex-wrap:wrap;row-gap:3px"><span>${esc(p.name)}</span>${tag}</div>
       <div class="pr-li-sub">${p.role}${c&&c.rel?' · '+esc(c.rel)+' relationship':''}</div></div>
       ${c?`<a class="pr-link" style="flex-shrink:0" onclick="_prGo('cos','${c.id}')">Open company</a>`:`<a class="pr-link" style="flex-shrink:0" onclick="_prAddParty('${esc(x.id)}','${p.r}')">Add to Companies</a>`}</div>
+    ${c?'':_prSameHTML(cos,p.name,'job',x.id,p.r)}
     ${ps.length?`<div class="pr-rel-stats">${st(ps.length,ps.length===1?'tender':'tenders')}${st(won.length,'won')}${st(_prWinRate(won.length,lost.length),won.length+lost.length?`win rate · ${won.length} of ${won.length+lost.length} decided`:'win rate · none decided')}${st(fmtDate(ps[0].created_at)||'—','last tender')}</div>`
       :`<div class="pr-sub" style="margin-top:8px">No tenders with them in your Projects.</div>`}
     ${lines.length?`<div class="pr-rel-lines">${lines.map(l=>`<div>${l}</div>`).join('')}</div>`:''}
@@ -12820,7 +12866,7 @@ function _prPartyHTML(d,cos,p,x){
 function _prRelHTML(d,cos,x,isDA){
   const ps=_prParties(cos,x);
   if(!ps.length)return`<div class="pr-sub">${isDA?'Add the client above to see your history with them.':'No builder or client named yet. Add them with Edit to see your history with them.'}</div>`;
-  return`<div class="pr-way">${icon('link')}<div>${_prWayIn(ps)}</div></div>${ps.map(p=>_prPartyHTML(d,cos,p,x)).join('')}
+  return`<div class="pr-way">${icon('link')}<div>${_prWayIn(ps,cos)}</div></div>${ps.map(p=>_prPartyHTML(d,cos,p,x)).join('')}
     <div class="pr-sub" style="margin-top:8px;font-size:.7rem">From your Projects, Contacts and activity log. Win rate is jobs won out of jobs decided (won or lost).</div>`;
 }
 // Work types in Projects, and words in a job's packages that mean the same work.
@@ -13037,6 +13083,7 @@ function _prBuilderDetail(d,b){
     ${jobs.map(_prJobRow).join('')}
     <div class="pr-section">Not in your companies yet</div>
     <div class="pr-text" style="color:var(--muted)">Add them to keep contacts, activity and follow-ups. The Planning Portal doesn’t list contacts, so add the people you deal with yourself.</div>
+    ${_prSameHTML(_prCompanies(d),b.name,'b',b.key)}
     <div class="pr-section">Source</div>
     <div class="pr-src"><a href="${esc(PR_FEED_SRC.cc)}" target="_blank" rel="noopener">${icon('link')} <span class="pr-ellipsis">NSW Planning Portal · construction certificates</span></a><span class="pr-sub" style="white-space:nowrap">planningportal.nsw.gov.au</span></div>
     <div class="pr-actions"><button class="btn btn-blue btn-sm" onclick="_prAddBuilderKey('${b.key}')">${icon('plus')} Add to Companies</button></div>
