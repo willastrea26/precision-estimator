@@ -22,6 +22,8 @@ const PAGE_SIZE = 1000; // records per Portal request (the Portal accepts 1000)
 const MAX_PAGES = 12;   // per feed per call — about 12,000 records
 const MAX_DAYS = 120;   // longest date range one call accepts
 const PARALLEL = 3;     // Portal requests at once
+// Goes up when records carry new fields. The app then reads the jobs it already has once more to pick them up.
+const FEED_VERSION = 2;
 
 const cors = {
   "Access-Control-Allow-Origin": "*",
@@ -95,6 +97,19 @@ function place(a) {
 }
 const devTypes = (a) =>
   Array.isArray(a.DevelopmentType) ? a.DevelopmentType.map((t) => text(t?.DevelopmentType)).filter(Boolean) : [];
+const uniq = (xs, max) => [...new Set(xs.filter(Boolean))].slice(0, max);
+// Building Code of Australia classes, e.g. "Class 2", "Class 7a".
+const codeClasses = (a) =>
+  Array.isArray(a.BuildingCodeClass) ? uniq(a.BuildingCodeClass.map((c) => text(c?.BuildingCodeClass)), 12) : [];
+// A site can cover several addresses. The first is the main one; these are the rest.
+const otherAddresses = (a) =>
+  Array.isArray(a.Location) ? uniq(a.Location.slice(1).map((l) => text(l?.FullAddress).replace(/\s+/g, " ")), 6) : [];
+// Lot and plan numbers, e.g. "Lot 6 DP20879" (development applications only).
+const lotPlans = (a) =>
+  uniq((Array.isArray(a.Location) ? a.Location : []).flatMap((l) => (Array.isArray(l?.Lot) ? l.Lot : []).map((t) => {
+    const lot = text(t?.Lot), sec = text(t?.Section), plan = text(t?.PlanLabel);
+    return [lot && `Lot ${lot}`, sec && `Sec ${sec}`, plan].filter(Boolean).join(" ");
+  })), 8);
 // Some records give only a lot and plan number ("1/48/4758207", "604/-/DP1299738") or a title reference
 // ("CT VOL 5018 FOLIO 1"). The Portal's map point for those can be far from the real site, so they're
 // left out rather than shown in the wrong place.
@@ -116,6 +131,14 @@ function certificate(a) {
     storeys: num(a.StoreysProposed),
     units: num(a.UnitsProposed),
     council: text(a.Council?.CouncilName),
+    submitted: day(a.DateSubmitted),
+    site_m2: num(a.LandArea),
+    gfa_m2: num(a.ProposedGrossFloorArea),
+    gfa_existing_m2: num(a.ExistingGrossFloorArea),
+    current_use: text(a.CurrentBuildingUse),
+    classes: codeClasses(a),
+    lots: num(a.ProposedLots),
+    also: otherAddresses(a),
     ...place(a),
   };
 }
@@ -134,6 +157,16 @@ function application(a) {
     storeys: num(a.NumberOfStoreys),
     lots: num(a.NumberOfProposedLots),
     council: text(a.Council?.CouncilName),
+    submitted: day(a.SubmissionDate),
+    determined: day(a.DeterminationDate),
+    existing_lots: num(a.NumberOfExistingLots),
+    subdivision: Array.isArray(a.SubdivisionType) ? uniq(a.SubdivisionType.map((t) => text(t?.SubdivisionType)), 4) : [],
+    lot_plans: lotPlans(a),
+    exhibited_from: day(a.AssessmentExhibitionStartDate),
+    exhibited_to: day(a.AssessmentExhibitionEndDate),
+    authority: /^unknown$/i.test(text(a.DeterminationAuthority)) ? "" : text(a.DeterminationAuthority),
+    modifies: text(a.ModificationApplicationNumber),
+    also: otherAddresses(a),
     ...place(a),
   };
 }
@@ -156,6 +189,10 @@ Deno.serve(async (req) => {
   const lat = num(body.lat) ?? -33.7969, lng = num(body.lng) ?? 151.1213;
   const radius = Math.min(Math.max(num(body.radius_km) ?? 100, 1), 500);
   const wanted = Array.isArray(body.feeds) ? body.feeds : ["cc", "da"];
+  // Optional: keep only records at these sites ([lat, lng] pairs). The app uses it to re-read jobs it already has.
+  const points = Array.isArray(body.points)
+    ? body.points.slice(0, 500).map((p) => [num(p?.[0]), num(p?.[1])]).filter(([a, b]) => a !== null && b !== null)
+    : null;
   const feeds = [
     { key: "cc", name: "OnlineCC", shape: certificate, min: Math.max(num(body.cc_min) ?? 1000000, 0), keep: () => true },
     { key: "da", name: "OnlineDA", shape: application, min: Math.max(num(body.da_min) ?? 5000000, 0), keep: (r) => r.type === "Development Application" },
@@ -163,7 +200,7 @@ Deno.serve(async (req) => {
   if (!feeds.length) return fail("Ask for cc, da or both.", 400);
 
   const settled = await Promise.allSettled(feeds.map((f) => portalAll(f.name, from, to)));
-  const out = { ok: true, from, to, radius_km: radius, cc: [], da: [], counts: {}, errors: [] };
+  const out = { ok: true, v: FEED_VERSION, from, to, radius_km: radius, cc: [], da: [], counts: {}, errors: [] };
   settled.forEach((s, i) => {
     const f = feeds[i];
     if (s.status === "rejected") {
@@ -176,6 +213,7 @@ Deno.serve(async (req) => {
       if (!r.id || r.lat === null || r.lng === null || !hasStreet(r.address) || !f.keep(r) || r.cost < f.min) continue;
       const d = km(lat, lng, r.lat, r.lng);
       if (d > radius) continue;
+      if (points && !points.some(([pa, pb]) => km(pa, pb, r.lat, r.lng) <= 0.15)) continue;
       r.km = Math.round(d * 10) / 10;
       rows.push(r);
     }

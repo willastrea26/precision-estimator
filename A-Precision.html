@@ -808,6 +808,17 @@ html:has(#pr-mapcard.pr-full){overflow:hidden}
 .pr-ai-list .pr-sub{font-size:.72rem;margin-top:1px}
 .pr-why-tag{display:inline-block;font-size:.66rem;padding:1px 7px;margin:2px 5px 2px 0;border-radius:99px;background:rgba(0,168,136,.12);color:#5EEAD4;border:1px solid rgba(0,168,136,.3)}
 @media (max-width:600px){.pr-rel-stats{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.pr-facts{display:grid;grid-template-columns:repeat(auto-fill,minmax(128px,1fr));gap:8px;margin:0 0 14px}
+.pr-tl-i{position:relative;padding:0 0 16px 24px}
+.pr-tl-i:before{content:'';position:absolute;left:5px;top:16px;bottom:2px;width:2px;background:var(--border)}
+.pr-tl-i:last-child{padding-bottom:0}
+.pr-tl-i:last-child:before{display:none}
+.pr-tl-dot{position:absolute;left:0;top:3px;width:12px;height:12px;border-radius:50%;border:2px solid var(--muted2);background:var(--surface);box-sizing:border-box}
+.pr-tl-dot.done{border-color:var(--green);background:var(--green)}
+.pr-tl-dot.da{border-color:#93C5FD}
+.pr-tl-dot.da.done{background:#93C5FD}
+.pr-tl-h{display:flex;justify-content:space-between;gap:10px;align-items:baseline;font-size:.8rem;font-weight:600;color:var(--text)}
+.pr-tl-t{font-size:.76rem;color:var(--muted);line-height:1.55;margin-top:3px}
 .pr-src{display:flex;justify-content:space-between;gap:10px;font-size:.78rem;padding:7px 0}
 .pr-src+.pr-src{border-top:1px solid rgba(255,255,255,.04)}
 .pr-src a{color:#93C5FD;text-decoration:none;display:inline-flex;gap:6px;align-items:center;min-width:0}
@@ -12223,6 +12234,34 @@ async function _prFeedFetch(body){
   return j;
 }
 const _prFeedSrc=(r,src)=>({url:PR_FEED_SRC[src],title:`NSW Planning Portal · ${src==='cc'?'construction certificate':'development application'} ${r.id}${r.council_ref?' ('+r.council_ref+')':''}`});
+// Each construction certificate at a site, kept as the Planning Portal lists it. Big jobs are certified in stages
+// (earthworks first, say), each with its own date, status, value, scope and sometimes its own builder.
+const PR_CERT_NUM=['site_m2','gfa_m2','gfa_existing_m2','storeys','units','lots'];
+function _prCertOf(r){
+  const c={id:r.id,lodged:r.lodged||'',status:r.status||'',cost:+r.cost||0,types:r.types||[],use:r.use||'',builder:r.builder||''};
+  ['submitted','determined','current_use'].forEach(k=>{if(r[k])c[k]=r[k];});
+  PR_CERT_NUM.forEach(k=>{if(+r[k]>0)c[k]=+r[k];});
+  if(r.classes?.length)c.classes=r.classes;if(r.also?.length)c.also=r.also;
+  return c;
+}
+function _prUpsertCerts(o,rs){
+  const m=new Map((o.certs||[]).map(c=>[c.id,c]));
+  rs.forEach(r=>{if(r.id)m.set(r.id,{...(m.get(r.id)||{}),..._prCertOf(r)});});
+  o.certs=[...m.values()].sort((a,b)=>String(b.lodged).localeCompare(String(a.lodged)));
+}
+// The development application for a site, kept on the job once it's tracked or a certificate joins it.
+const PR_DA_KEYS=['id','council_ref','lodged','submitted','determined','status','cost','types','dwellings','storeys','lots','existing_lots','subdivision','lot_plans','exhibited_from','exhibited_to','authority','modifies','also','council'];
+const _prDaOf=r=>{const o={};PR_DA_KEYS.forEach(k=>{const v=r[k];if(v!=null&&v!==''&&v!==0&&!(Array.isArray(v)&&!v.length))o[k]=v;});return o;};
+// National Construction Code building classes, in plain words.
+const PR_NCC={'1a':'Houses and townhouses','1b':'Small guest houses and hostels','2':'Apartments','3':'Hotels, hostels and shared accommodation','4':'A home in a non-residential building',
+  '5':'Offices','6':'Shops, cafés and restaurants','7a':'Car parks','7b':'Warehouses and storage','8':'Factories, workshops and labs','9a':'Hospitals and health care',
+  '9b':'Schools, child care, halls and other public buildings','9c':'Aged care','10a':'Garages, carports and sheds','10b':'Fences, retaining walls, pools and masts','10c':'Bushfire shelters'};
+const _prNccKey=c=>String(c||'').replace(/^class\s*/i,'').trim().toLowerCase();
+const _prNccSort=(a,b)=>{const x=_prNccKey(a),y=_prNccKey(b);return parseInt(x)-parseInt(y)||x.localeCompare(y);};
+// Civil work a Portal record names in its own words (its development types and building use). Matched on wording only.
+const PR_CIVIL_WORDS=[['Earthworks',/earthwork|excavat|bulk dig|cut and fill/i],['Retaining walls',/retaining/i],['Shoring or piling',/shoring|piling|\bpiles?\b/i],['Demolition',/demoli/i],
+  ['Remediation',/remediat|contaminat/i],['Subdivision works',/subdivision work/i],['Roads',/\broads?\b|roadworks/i],['Drainage',/drainage|stormwater|detention/i],['Water or sewer',/water main|water supply|sewer|sewage/i]];
+const _prCivilWords=x=>{const s=[...(x.types||[]),x.use||''].join(' · ');return PR_CIVIL_WORDS.filter(([,re])=>re.test(s)).map(([n])=>n);};
 // One opportunity per site, built only from what the Planning Portal record says.
 function _prFeedOpp(r,src,t,now){
   const p=_prAddrParts(r),b=_prTidyCo(r.builder),place=[p.street,p.suburb].filter(Boolean).join(', ');
@@ -12234,10 +12273,12 @@ function _prFeedOpp(r,src,t,now){
     next:src==='cc'?(b?`Call ${b} and ask to be added to their tender list for the civil works.`:'Find out who the builder is, then ask to be added to their tender list for the civil works.')
       :'Watch for the construction certificate. Prospect adds the builder when it’s lodged.',
     sources:[_prFeedSrc(r,src)],label:'verified',checked_at:t,status:'new',created_at:now,
-    lodged:r.lodged,pp_status:r.status||'',council:r.council||'',council_ref:r.council_ref||'',use:r.use||'',types:r.types||[],storeys:r.storeys??null,units:r.units??null,dwellings:r.dwellings??null};
+    lodged:r.lodged,pp_status:r.status||'',council:r.council||'',council_ref:r.council_ref||'',use:r.use||'',types:r.types||[],storeys:r.storeys??null,units:r.units??null,dwellings:r.dwellings??null,
+    ...(src==='da'?{da:_prDaOf(r)}:{})};
 }
-function _prMergeFeeds(d,res){
-  const t=today(),now=new Date().toISOString(),seen=d.feeds.seen,byKey={},n={added:0,updated:0,coming:0};
+// With refresh set, only jobs already in the list are updated (used to pick up fields the feed has started sending).
+function _prMergeFeeds(d,res,opt={}){
+  const t=today(),now=new Date().toISOString(),seen=d.feeds.seen,byKey={},n={added:0,updated:0,coming:0},touched=new Set();
   d.opportunities.forEach(o=>{if(o.feed_key)byKey[o.feed_key]=o;});
   // Construction certificates, grouped by site: big jobs are certified in stages and repeat.
   const sites={};
@@ -12248,8 +12289,10 @@ function _prMergeFeeds(d,res){
     const r={...rs[0],cost:Math.max(...rs.map(x=>+x.cost||0)),builder:(rs.find(x=>x.builder)||{}).builder||''},ids=[...new Set(rs.map(x=>x.id))];
     const o=byKey[k];
     if(o){
+      _prUpsertCerts(o,rs);touched.add(o.id);
       const had=new Set(o.feed_ids||[]),add=ids.filter(i=>!had.has(i));
       if(String(r.lodged||'')>=String(o.lodged||'')&&r.status)o.pp_status=r.status;
+      if(opt.refresh){if(add.length){o.feed_ids=[...(o.feed_ids||[]),...add];(o.sources=o.sources||[]).push(_prFeedSrc({id:add.join(', ')},'cc'));}return;}
       if(!add.length)return;
       o.feed_ids=[...(o.feed_ids||[]),...add];o.sources=o.sources||[];
       if(String(r.lodged||'')>=String(o.lodged||''))o.lodged=r.lodged;
@@ -12262,12 +12305,12 @@ function _prMergeFeeds(d,res){
       o.update_note=`Construction certificate lodged ${fmtDate(r.lodged)}${b?' · builder: '+b:''}`;
       o.checked_at=t;n.updated++;return;
     }
-    if(seen[k])return; // removed before, so don't bring it back
+    if(opt.refresh||seen[k])return; // seen: removed before, so don't bring it back
     seen[k]=t;
-    const x=_prFeedOpp({...r,id:ids.join(', ')},'cc',t,now);x.feed_ids=ids;
+    const x=_prFeedOpp({...r,id:ids.join(', ')},'cc',t,now);x.feed_ids=ids;_prUpsertCerts(x,rs);
     // A development application already listed for the same site joins this job.
     const da=d.coming.find(c=>_prSiteOf(c)===k);
-    if(da){x.feed_ids.push(da.id);x.sources.push(_prFeedSrc(da,'da'));if(da.client&&!x.client)x.client=da.client;d.coming=d.coming.filter(c=>c!==da);}
+    if(da){x.feed_ids.push(da.id);x.sources.push(_prFeedSrc(da,'da'));x.da=_prDaOf(da);if(da.client&&!x.client)x.client=da.client;d.coming=d.coming.filter(c=>c!==da);}
     byKey[k]=x;fresh.push(x);
   });
   fresh.sort((a,b)=>b.cost-a.cost);
@@ -12275,11 +12318,15 @@ function _prMergeFeeds(d,res){
   // Development applications go to "Coming up" until someone tracks one.
   const have=new Map(d.coming.map(c=>[c.id,c]));
   (res.da||[]).forEach(r=>{
-    const c=have.get(r.id);if(c){if(r.status)c.status=r.status;return;}
-    if(seen['da:'+r.id]||byKey[_prSiteOf(r)])return;
+    const c=have.get(r.id);if(c){Object.assign(c,_prDaOf(r));touched.add(c.id);return;}
+    // A job already in Opportunities keeps its site's development application (the latest one).
+    const o=byKey[_prSiteOf(r)];
+    if(o){if(!o.da||o.da.id===r.id||String(r.lodged||'')>String(o.da.lodged||'')){o.da={...(o.da?.id===r.id?o.da:{}),..._prDaOf(r)};touched.add(o.id);}return;}
+    if(opt.refresh||seen['da:'+r.id])return;
     const x={...r,seen_at:t};seen['da:'+r.id]=t;d.coming.push(x);have.set(r.id,x);n.coming++;
   });
-  _prPruneFeeds(d);
+  if(!opt.refresh)_prPruneFeeds(d);
+  n.refreshed=touched.size;
   return n;
 }
 // Untouched feed jobs drop off about four months after lodgement; saved, rated or followed-up ones stay.
@@ -12319,6 +12366,10 @@ window._prRunFeeds=async(opts={})=>{
     const said=parts.length>1?parts.slice(0,-1).join(', ')+' and '+parts[parts.length-1]:parts[0];
     if(parts.length)toast('Prospect found '+said+'.'+miss,miss?'warning':'success');
     else if(!opts.silent)toast('No new jobs since the last check.'+miss,miss?'warning':'success');
+    if((+res.v||1)>=2&&(+res.v)>(d2.feeds.detail_v||0)){
+      const k=await _prFeedBackfill(+res.v);
+      if(k)toast(`Added more Planning Portal detail to ${k} job${k!==1?'s':''} you already had.`,'success');
+    }
   }catch(e){
     _prFeedErr=e.message;if(!opts.silent)toast(e.message,'error');
   }finally{
@@ -12330,6 +12381,25 @@ window._prRunFeeds=async(opts={})=>{
     else if(getRoute().page==='prospect'&&!typing)renderProspect();else{_prFeedBtnUpdate();_prNavBadge();}
   }
 };
+// When the prospect-feeds function starts sending more fields, the jobs already listed are read again once, only at their
+// own sites, so they get the new detail too. Certificates go back 100 days and DAs 60 days (the Portal lists about 2,700
+// certificates a month and 1,000 DAs a week, and one call reads at most 12,000). If it fails, it's tried at the next check.
+async function _prFeedBackfill(v){
+  const d=_prGet(),pts=[],seen=new Set();
+  [...d.opportunities.filter(o=>o.src),...d.coming].forEach(x=>{const a=+x.lat,b=+x.lng,k=a.toFixed(4)+','+b.toFixed(4);
+    if(x.lat!=null&&x.lng!=null&&Number.isFinite(a)&&Number.isFinite(b)&&!seen.has(k)){seen.add(k);pts.push([a,b]);}});
+  const done=()=>{const d2=_prGet();d2.feeds.detail_v=v;_prSave(d2);};
+  if(!pts.length){done();return 0;}
+  const back=n=>{const x=new Date();x.setDate(x.getDate()-n);return _localISO(x);};
+  const base={to:today(),lat:_OFFICE.lat,lng:_OFFICE.lng,radius_km:500,cc_min:0,da_min:0,points:pts.slice(0,500)};
+  try{
+    const[cc,da]=await Promise.all([_prFeedFetch({...base,from:back(100),feeds:['cc']}),_prFeedFetch({...base,from:back(60),feeds:['da']})]);
+    if((cc.errors||[]).length||(da.errors||[]).length)return 0;
+    const d2=_prGet(),n=_prMergeFeeds(d2,{cc:cc.cc||[],da:da.da||[]},{refresh:true});
+    d2.feeds.detail_v=v;_prSave(d2);
+    return n.refreshed;
+  }catch(e){console.warn('Prospect: re-reading older jobs failed',e);return 0;}
+}
 // Most recent scheduled day and time at or before now.
 function _prLastSlot(a){
   const want=['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'].indexOf(a.day);if(want<0)return null;
@@ -12718,7 +12788,13 @@ function _prComingDetail(d,c){
   if(!c)return`<div class="card"><div class="pr-empty">${d.coming.length?'Select a development application to see the details.':'Development applications show work months before a builder is appointed. Track one and Prospect adds the builder when the construction certificate is lodged.'}</div></div>`;
   const km=_prKm(c),kv=(k,v)=>`<div class="k">${k}</div><div class="v">${v||'<span class="pr-sub">—</span>'}</div>`;
   const pl=(v,w)=>v?`${v} ${w}${v!==1?'s':''}`:'';
-  const size=[pl(c.dwellings,'dwelling'),pl(c.storeys,'storey'),pl(c.lots,'lot')].filter(Boolean).join(' · ');
+  const size=[pl(c.dwellings,'dwelling'),pl(c.storeys,'storey'),c.lots?(c.existing_lots?`${pl(c.existing_lots,'lot')} into ${c.lots}`:pl(c.lots,'lot')):''].filter(Boolean).join(' · ');
+  // Fields the feed sends from version 2 of the prospect-feeds function. Older records just don't have them.
+  const opt=(k,v)=>v?kv(k,v):'';
+  const more=opt('Submitted',c.submitted&&c.submitted!==c.lodged?fmtDate(c.submitted):'')+opt('Determined',c.determined?fmtDate(c.determined):'')
+    +opt('Public exhibition',c.exhibited_from?fmtDate(c.exhibited_from)+(c.exhibited_to?' to '+fmtDate(c.exhibited_to):'')+(c.exhibited_from<=today()&&(!c.exhibited_to||c.exhibited_to>=today())?' <span class="badge badge-green" style="font-size:.6rem">On now</span>':''):'')
+    +opt('Subdivision',esc((c.subdivision||[]).join(', ')))+opt('Lot and plan',esc((c.lot_plans||[]).join(', ')))+opt('Also covers',esc((c.also||[]).map(_prTitle).join('; ')))
+    +opt('Decided by',esc(c.authority||''))+opt('Modifies',esc(c.modifies||''));
   const cos=_prCompanies(d),co=c.client?_prFindCo(cos,c.client):null,id=esc(c.id);
   const find=`<a class="pr-link" onclick="_prComFind('${id}')" title="Copies the council’s application number and opens a search for the council’s DA tracker">Find the applicant</a>`;
   const client=c.client
@@ -12731,7 +12807,7 @@ function _prComingDetail(d,c){
     </div>
     ${_prSiteMapHTML(c)}
     <div class="pr-section">Development application</div>
-    <div class="pr-kv"><div class="k">Client (applicant)</div><div class="v" id="pr-com-client">${client}</div>${kv('Application',esc(c.id)+(c.council_ref?` · council ref ${esc(c.council_ref)}`:''))}${kv('Status',esc(c.status))}${kv('Lodged',c.lodged?fmtDate(c.lodged):'')}${kv('Value',c.cost?`${fmtAUD(c.cost)} <span class="pr-sub">applicant’s estimate</span>`:'')}${kv('Development',esc((c.types||[]).join(', ')))}${size?kv('Size',esc(size)):''}</div>
+    <div class="pr-kv"><div class="k">Client (applicant)</div><div class="v" id="pr-com-client">${client}</div>${kv('Application',esc(c.id)+(c.council_ref?` · council ref ${esc(c.council_ref)}`:''))}${kv('Status',esc(c.status))}${kv('Lodged',c.lodged?fmtDate(c.lodged):'')}${kv('Value',c.cost?`${fmtAUD(c.cost)} <span class="pr-sub">applicant’s estimate</span>`:'')}${kv('Development',esc((c.types||[]).join(', ')))}${size?kv('Size',esc(size)):''}${more}</div>
     <div class="pr-section">Fit for Astrea</div>
     ${_prAiFitHTML(c,'da')}
     <div class="pr-section">Relationship path</div>
@@ -12753,6 +12829,7 @@ window._prComTrack=id=>{
   const d=_prGet(),c=d.coming.find(x=>x.id===id);if(!c)return;
   const k=_prSiteOf(c);let o=d.opportunities.find(x=>x.feed_key===k);
   if(!o){o=_prFeedOpp(c,'da',c.seen_at||today(),new Date().toISOString());o.status='saved';d.opportunities.unshift(o);}
+  if(!o.da)o.da=_prDaOf(c);
   if(c.client&&!o.client)o.client=c.client;
   // The fit check and any draft come across too.
   if(c.ai_fit&&!o.ai_fit){o.ai_fit=c.ai_fit;if(!o.fit){o.fit=c.ai_fit.fit;o.fit_by='ai';}}
@@ -12785,13 +12862,54 @@ window._prComClientSave=id=>{
   if(v)toast(`Client saved: ${v}.`,'success');
 };
 window._prComHide=id=>{const d=_prGet();d.coming=d.coming.filter(x=>x.id!==id);_prSave(d);_prComSel=null;toast('Hidden. It won’t come back.','success');renderProspect();};
-// Planning Portal facts on a job from the feed.
+// Planning Portal facts on a job from the feed: the site, the building, and every approval at the site.
+const _prM2=n=>Math.round(n).toLocaleString('en-AU')+' m²';
+const _prNoValue=s=>!s||/^(n\/?a|nil|none|-+|unknown|tb[ac]|not applicable)\.?$/i.test(String(s).trim());
+const _prStatusTxt=x=>x.determined?'Determined '+fmtDate(x.determined):_prCap(String(x.status||'').toLowerCase());
+const _prClassChips=cl=>`<div class="pr-chips">${cl.map(c=>{const n=PR_NCC[_prNccKey(c)];return`<span class="pr-chip" title="Building Code of Australia ${esc(c)}">${esc(c)}${n?` <span class="pr-sub">· ${esc(n)}</span>`:''}</span>`;}).join('')}</div>`;
+// Size and planning details of a development application, one line each.
+function _prDaLines(a){
+  const pl=(v,w)=>v?_prPl(v,w):'',t=today(),onNow=a.exhibited_from&&a.exhibited_from<=t&&(!a.exhibited_to||a.exhibited_to>=t);
+  return[a.exhibited_from?(onNow?`On public exhibition now${a.exhibited_to?', until '+fmtDate(a.exhibited_to):''}`:`On public exhibition ${fmtDate(a.exhibited_from)}${a.exhibited_to?' to '+fmtDate(a.exhibited_to):''}`):'',
+    [pl(a.dwellings,'new dwelling'),pl(a.storeys,'storey'),a.lots?(a.existing_lots?`${a.existing_lots} lot${a.existing_lots!==1?'s':''} into ${a.lots}`:_prPl(a.lots,'lot')):'',(a.subdivision||[]).map(s=>s+' subdivision').join(', ')].filter(Boolean).join(' · '),
+    a.lot_plans?.length?a.lot_plans.join(', '):'',a.authority?'Decided by '+a.authority:'',a.modifies?'Modifies '+a.modifies:''].filter(Boolean);
+}
 function _prFeedFacts(o){
-  const kv=(k,v)=>`<div class="k">${k}</div><div class="v">${v||'<span class="pr-sub">—</span>'}</div>`,pl=(v,w)=>v?`${v} ${w}${v!==1?'s':''}`:'';
-  const size=[pl(o.storeys,'storey'),pl(o.units,'unit'),pl(o.dwellings,'dwelling')].filter(Boolean).join(' · ');
+  const kv=(k,v)=>v?`<div class="k">${k}</div><div class="v">${v}</div>`:'';
+  const certs=o.certs||[],da=o.da||null,byVal=[...certs].sort((a,b)=>(b.cost||0)-(a.cost||0));
+  // Site figures come from the highest-value certificate that gives them, usually the main building stage.
+  const pick=k=>(byVal.find(c=>c[k])||{})[k]||null;
+  const site=pick('site_m2'),gfa=pick('gfa_m2'),gfaEx=gfa?null:pick('gfa_existing_m2'),storeys=pick('storeys')||o.storeys||da?.storeys;
+  const units=pick('units')||o.units,dw=units?null:(o.dwellings||da?.dwellings),lots=pick('lots')||da?.lots;
+  const classes=[...new Set(certs.flatMap(c=>c.classes||[]))].sort(_prNccSort);
+  const now=certs.map(c=>c.current_use).find(u=>!_prNoValue(u));
+  const types=[...new Set([...certs.flatMap(c=>c.types||[]),...(o.types||[])])];
+  const also=[...new Set([...certs.flatMap(c=>c.also||[]),...(da?.also||[])])];
+  const tile=(v,l)=>`<div class="pr-rel-st"><b>${v}</b><span>${l}</span></div>`;
+  const tiles=[o.cost?tile(_prMoney(o.cost),'Declared value, applicant’s estimate'):'',site?tile(_prM2(site),'Site area'):'',
+    gfa?tile(_prM2(gfa),'New floor area (GFA)'):gfaEx?tile(_prM2(gfaEx),'Floor area, entered as existing'):'',
+    storeys?tile(storeys,'Storeys'):'',units?tile(units,'Units'):dw?tile(dw,'New dwellings'):'',lots?tile(lots,'Lots'):''].filter(Boolean);
+  // Every approval at the site, newest first.
+  const items=[...certs.map(c=>({k:'cc',d:c.lodged,x:c})),...(da?[{k:'da',d:da.lodged,x:da}]:[])].sort((a,b)=>String(b.d||'').localeCompare(String(a.d||'')));
+  const when=x=>[_prStatusTxt(x),x.lodged?'lodged '+fmtDate(x.lodged):'',x.submitted&&x.submitted!==x.lodged?'submitted '+fmtDate(x.submitted):''].filter(Boolean).join(' · ');
+  const row=({k,x})=>{
+    const done=!!x.determined||/determined|approved/i.test(x.status||''),civil=_prCivilWords(x),b=k==='cc'?_prTidyCo(x.builder):'';
+    const other=b&&_prBKey(b)!==_prBKey(o.hc||'');
+    return`<div class="pr-tl-i"><span class="pr-tl-dot ${done?'done':''} ${k}"></span>
+      <div class="pr-tl-h"><span style="min-width:0">${k==='cc'?'Construction certificate':'Development application'} <span class="pr-sub">${esc(x.id)}${x.council_ref?' · council ref '+esc(x.council_ref):''}</span></span>${x.cost?`<span class="pr-val">${_prMoney(x.cost)}</span>`:''}</div>
+      <div class="pr-sub" style="margin-top:2px">${esc(when(x))}</div>
+      ${x.types?.length?`<div class="pr-tl-t">${esc(x.types.join(' · '))}</div>`:''}
+      ${k==='cc'&&x.use&&x.use!==o.use?`<div class="pr-tl-t">${esc(_prCap(x.use))}</div>`:''}
+      ${k==='da'?_prDaLines(x).map(l=>`<div class="pr-tl-t">${esc(l)}</div>`).join(''):''}
+      ${other?`<div class="pr-tl-t">Builder on this certificate: <b style="color:var(--text)">${esc(b)}</b></div>`:''}
+      ${civil.length?`<div class="pr-tl-t"><span class="pr-sub">Civil work named:</span> ${civil.map(w=>`<span class="pr-why-tag">${esc(w)}</span>`).join('')}</div>`:''}
+    </div>`;};
   return`<div class="pr-section">From the Planning Portal</div>
     ${o.update_note?`<div class="pr-note">${icon('alert')} ${esc(o.update_note)}</div>`:''}
-    <div class="pr-kv">${o.use?kv('Building use',esc(_prCap(o.use))):''}${o.types?.length?kv('Development',esc(o.types.join(', '))):''}${size?kv('Size',esc(size)):''}${kv('Declared value',o.cost?`${fmtAUD(o.cost)} <span class="pr-sub">applicant’s estimate</span>`:'')}${kv('Lodged',o.lodged?fmtDate(o.lodged)+(o.pp_status?' · '+esc(o.pp_status):''):'')}${kv('Council',esc(o.council))}${kv('Planning Portal no.',esc((o.feed_ids||[]).join(', ')))}${o.builder_legal&&o.builder_legal.toLowerCase()!==String(o.hc||'').toLowerCase()?kv('Builder’s legal name',esc(o.builder_legal)):''}</div>`;
+    ${tiles.length>1?`<div class="pr-facts">${tiles.join('')}</div>`:''}
+    <div class="pr-kv">${kv('Building use',esc(_prCap(o.use)))}${classes.length?kv('Building classes',_prClassChips(classes)):''}${kv('On the site now',now?`${esc(_prCap(now))} <span class="pr-sub">as entered by the applicant</span>`:'')}${kv('Development',esc(types.join(', ')))}${kv('Also covers',esc(also.map(_prTitle).join('; ')))}${tiles.length>1?'':kv('Declared value',o.cost?`${fmtAUD(o.cost)} <span class="pr-sub">applicant’s estimate</span>`:'')}${kv('Council',esc(o.council))}${items.length?'':kv('Lodged',o.lodged?fmtDate(o.lodged)+(o.pp_status?' · '+esc(o.pp_status):''):'')+kv('Planning Portal no.',esc((o.feed_ids||[]).join(', ')))}${o.builder_legal&&o.builder_legal.toLowerCase()!==String(o.hc||'').toLowerCase()?kv('Builder’s legal name',esc(o.builder_legal)):''}</div>
+    ${items.length?`<div class="pr-section">Approvals at this site</div><div class="pr-tl">${items.map(row).join('')}</div>`
+      :`<div class="pr-sub" style="margin-top:10px">Each certificate’s own dates, scope and value are added at the next Planning Portal check.</div>`}`;
 }
 
 /* ---------- Relationship path and similar past jobs: only from your own Projects, Contacts and activity log ---------- */
@@ -12980,6 +13098,16 @@ function _prJobFacts(x,kind){
   add('Declared value of the whole development (applicant’s estimate, not Astrea’s package)',x.cost?fmtAUD(x.cost):'');
   if(!x.src)add('Value noted by Astrea',x.value);add('Packages noted by Astrea',(x.packages||[]).join(', '));
   add('Lodged',x.lodged?fmtDate(x.lodged):'');add('Council',x.council);add('Planning Portal status',kind==='da'?x.status:x.pp_status);
+  // Site and building, as the applicant entered them on the Planning Portal.
+  const certs=x.certs||[],byVal=[...certs].sort((a,b)=>(b.cost||0)-(a.cost||0)),pick=k=>(byVal.find(c=>c[k])||{})[k]||0;
+  add('Site area',pick('site_m2')?_prM2(pick('site_m2')):'');add('New floor area (GFA)',pick('gfa_m2')?_prM2(pick('gfa_m2')):'');
+  add('Floor area entered as existing',!pick('gfa_m2')&&pick('gfa_existing_m2')?_prM2(pick('gfa_existing_m2')):'');
+  add('Building Code classes',[...new Set(certs.flatMap(c=>c.classes||[]))].sort(_prNccSort).map(c=>c+(PR_NCC[_prNccKey(c)]?' ('+PR_NCC[_prNccKey(c)]+')':'')).join(', '));
+  add('On the site now (as entered by the applicant)',certs.map(c=>c.current_use).find(u=>!_prNoValue(u))||'');
+  certs.forEach(c=>{const b=_prTidyCo(c.builder);
+    add(`Construction certificate ${c.id}`,[_prStatusTxt(c),c.lodged?'lodged '+fmtDate(c.lodged):'',c.cost?'declared '+_prMoney(c.cost):'',(c.types||[]).join('; '),b&&_prBKey(b)!==_prBKey(x.hc||'')?'builder on this certificate: '+b:''].filter(Boolean).join(', '));});
+  const da=kind==='da'?x:x.da;
+  if(da){add('Development application',[da.id,da.council_ref?'council ref '+da.council_ref:'',_prStatusTxt(da),da.lodged?'lodged '+fmtDate(da.lodged):''].filter(Boolean).join(', '));_prDaLines(da).forEach(l=>L.push('- '+l));}
   add('Astrea’s own notes on this job',x.why);
   return L.join('\n');
 }
