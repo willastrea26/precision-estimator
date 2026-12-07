@@ -1012,7 +1012,8 @@ html:has(#pr-mapcard.pr-full){overflow:hidden}
 .tone-btn.active{background:var(--blue-d);border-color:var(--blue);color:var(--blue)}
 .email-gen-bar{display:flex;align-items:center;gap:10px;margin-bottom:12px;padding-bottom:12px;border-bottom:1px solid var(--border)}
 .email-meta{font-size:.78rem;color:var(--muted);margin-bottom:12px;padding:8px 10px;background:var(--s2);border-radius:6px;line-height:1.6}
-.email-body-ta{font-family:'Segoe UI',system-ui,sans-serif;min-height:540px;line-height:1.75;font-size:.98rem;resize:vertical}
+/* textarea.* so it outranks the general textarea.form-input min-height (80px), which was shrinking every email body to a few lines */
+textarea.email-body-ta{font-family:'Segoe UI',system-ui,sans-serif;min-height:clamp(240px,calc(90vh - 490px),540px);line-height:1.75;font-size:.98rem;resize:vertical}
 .sr-accordion{border:1px solid var(--border);border-radius:10px;overflow:hidden;margin-bottom:8px;transition:border-color .15s}
 .sr-accordion:hover,.sr-accordion.open{border-color:var(--blue)}
 .sr-acc-row{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:13px 16px;cursor:pointer;background:var(--s2);user-select:none}
@@ -13189,13 +13190,14 @@ window._prEoiOpen=(kind,id)=>{
   const d=_prGet(),cos=_prCompanies(d),x=_prJob(kind,id);if(!x)return;
   const ts=_prEoiTargets(d,cos,x),e=x.eoi||{};
   if(!ts.length){toast('Add the builder or client first, so the draft has someone to go to.','warning');return;}
-  showModal({title:'Draft expression of interest',wide:true,body:`
+  showModal({title:'Draft expression of interest',xl:true,body:`
     <div class="email-meta"><strong>${esc(kind==='da'?_prComingName(x):x.name)}</strong>${_prKm(x)!=null?` &nbsp;·&nbsp; ${_prKm(x)} km from the office`:''}${x.ai_fit?` &nbsp;·&nbsp; ${esc(x.ai_fit.fit)} fit`:''}</div>
     <div class="form-row"><div class="form-group"><label class="form-label">To</label><select class="form-input" id="pr-eoi-to">${ts.map(t=>`<option value="${esc(t.v)}"${e.to===t.v?' selected':''}>${esc(t.label)}</option>`).join('')}</select></div>
       <div class="form-group"><label class="form-label">Type</label><select class="form-input" id="pr-eoi-type"><option value="eoi"${e.type!=='intro'?' selected':''}>Expression of interest</option><option value="intro"${e.type==='intro'?' selected':''}>Short introduction</option></select></div></div>
-    <div class="form-group"><label class="form-label">Anything to mention <span style="font-weight:400;color:var(--muted2)">(optional)</span></label><input class="form-input" id="pr-eoi-note" value="${esc(e.note||'')}" placeholder="e.g. available from March, mention our TfNSW prequalification"></div>
-    <button class="btn btn-outline btn-sm pr-ai" id="pr-eoi-gen" onclick="_prEoiWrite('${kind}','${esc(id)}')">${CLAUDE_ICON_SVG}${e.body?'Write again':'Write draft'}</button>
-    <div class="form-group" style="margin-top:14px"><label class="form-label">Subject</label><input class="form-input" id="email-subject" value="${esc(e.subject||'')}" placeholder="Press Write draft"></div>
+    <div class="form-group"><label class="form-label">Anything to mention <span style="font-weight:400;color:var(--muted2)">(optional)</span></label>
+      <div style="display:flex;gap:10px;align-items:center"><input class="form-input" id="pr-eoi-note" style="flex:1" value="${esc(e.note||'')}" placeholder="e.g. available from March, mention our TfNSW prequalification">
+      <button class="btn btn-outline btn-sm pr-ai" id="pr-eoi-gen" style="flex-shrink:0;white-space:nowrap" onclick="_prEoiWrite('${kind}','${esc(id)}')">${CLAUDE_ICON_SVG}${e.body?'Write again':'Write draft'}</button></div></div>
+    <div class="form-group"><label class="form-label">Subject</label><input class="form-input" id="email-subject" value="${esc(e.subject||'')}" placeholder="Press Write draft"></div>
     <div class="form-group"><label class="form-label">Body</label><textarea class="form-input email-body-ta" id="email-body" placeholder="Press Write draft">${esc(e.body||'')}</textarea></div>
     <div class="form-hint">A draft only. Check every detail before you send it from your own email. Claude only uses what’s in your app, so anything it couldn’t confirm is left out.</div>`,
     actions:`<button class="btn btn-outline" data-action="close-modal">Close</button>
