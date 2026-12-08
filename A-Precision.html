@@ -42,6 +42,12 @@
   --radius:14px;
 }
 html{scroll-behavior:smooth}
+/* Thin, dark scroll bars across the app (the browser default is wide and light grey). */
+html{scrollbar-color:#2C3E5C transparent}
+*{scrollbar-width:thin}
+::-webkit-scrollbar{width:8px;height:8px}
+::-webkit-scrollbar-track{background:transparent}
+::-webkit-scrollbar-thumb{background:#2C3E5C;border-radius:8px}
 body{font-family:'Segoe UI',system-ui,sans-serif;background:var(--bg);color:var(--text);font-size:14px;line-height:1.5;min-height:100vh}
 body::before{content:'';position:fixed;inset:0;background-image:linear-gradient(rgba(59,130,246,.055) 1px,transparent 1px),linear-gradient(90deg,rgba(59,130,246,.055) 1px,transparent 1px);background-size:44px 44px;pointer-events:none;z-index:0}
 body::after{content:'';position:fixed;inset:0;background:radial-gradient(ellipse 80% 50% at 20% 0%,rgba(59,130,246,.06) 0%,transparent 60%),radial-gradient(ellipse 60% 40% at 80% 100%,rgba(6,182,212,.04) 0%,transparent 60%);pointer-events:none;z-index:0}
@@ -732,7 +738,7 @@ select.tr-in{text-align:left;cursor:pointer;-webkit-appearance:none;appearance:n
 #pr-map{height:380px;border-radius:10px;overflow:hidden;border:1px solid var(--border);background:#0B1220;isolation:isolate}
 /* The site map on an opportunity's page */
 .pr-oppmap-wrap{margin-top:14px;border-radius:10px;overflow:hidden;border:1px solid var(--border)}
-#pr-oppmap{height:220px;background:#0B1220;isolation:isolate}
+#pr-oppmap{height:clamp(240px,32vh,360px);background:#0B1220;isolation:isolate}
 .pr-oppmap-bar{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;padding:6px 8px;background:rgba(10,14,26,.6);border-top:1px solid var(--border);font-size:.74rem}
 :is(#pr-map,#pr-oppmap).leaflet-container{background:#0B1220;font-family:inherit}
 :is(#pr-map,#pr-oppmap) .leaflet-bar{border:1px solid var(--bh)!important;box-shadow:none!important}
@@ -781,7 +787,7 @@ html:has(#pr-mapcard.pr-full){overflow:hidden}
 .pr-split{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.1fr);gap:14px;align-items:start}
 .pr-sticky{position:sticky;top:16px}
 /* Opportunities: on wide screens the list and the job each scroll in their own pane. The job's title and actions stay at the top. */
-.pr-panes{grid-template-columns:minmax(0,.9fr) minmax(0,1.1fr)}
+.pr-panes{grid-template-columns:minmax(340px,.68fr) minmax(0,1.32fr)}
 .pr-lpane{padding:0;display:flex;flex-direction:column}
 .pr-lhead{display:flex;justify-content:space-between;align-items:center;gap:6px 12px;flex-wrap:wrap;padding:10px 18px;border-bottom:1px solid var(--border);font-size:.76rem;font-weight:600;color:var(--muted)}
 .pr-lhead .pr-legend{margin:0;gap:10px;font-weight:400}
@@ -806,12 +812,14 @@ html:has(#pr-mapcard.pr-full){overflow:hidden}
   .pr-pane{position:sticky;top:16px;height:var(--pr-pane-h,calc(100vh - 32px))}
   #pr-opp-list,.pr-dbody{flex:1;min-height:0;overflow-y:auto}
 }
-/* Laptop widths: some buttons show just their icon (the label is in the tooltip), and list rows drop the stage line
-   (it's on the job's page) so the names have room. */
+/* Laptop widths: some buttons show just their icon (the label is in the tooltip), and the list keeps a bit more room. */
 @media (min-width:1151px) and (max-width:1440px){
   .pr-dact .pr-hm{display:none}
-  .pr-panes #pr-opp-list .pr-li-r .pr-sub{display:none}
+  .pr-panes{grid-template-columns:minmax(0,.85fr) minmax(0,1.15fr)}
 }
+/* The list drops each row's stage line (it's on the job's page) when its pane is too narrow for it, so the names have room. */
+.pr-lpane{container-type:inline-size}
+@container (max-width:560px){#pr-opp-list .pr-li-r .pr-sub{display:none}}
 .pr-chips{display:flex;flex-wrap:wrap;gap:6px}
 .pr-chip{display:inline-flex;align-items:center;font-size:.73rem;padding:4px 10px;border-radius:99px;background:rgba(255,255,255,.045);border:1px solid var(--border);color:var(--text);font-family:inherit}
 .pr-chip.auto{border-color:rgba(59,130,246,.35);color:#93C5FD;background:rgba(59,130,246,.08)}
