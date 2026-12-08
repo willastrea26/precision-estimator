@@ -780,6 +780,38 @@ html:has(#pr-mapcard.pr-full){overflow:hidden}
 .pr-li.sel{background:rgba(59,130,246,.09);box-shadow:inset 3px 0 0 var(--blue)}
 .pr-split{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.1fr);gap:14px;align-items:start}
 .pr-sticky{position:sticky;top:16px}
+/* Opportunities: on wide screens the list and the job each scroll in their own pane. The job's title and actions stay at the top. */
+.pr-panes{grid-template-columns:minmax(0,.9fr) minmax(0,1.1fr)}
+.pr-lpane{padding:0;display:flex;flex-direction:column}
+.pr-lhead{display:flex;justify-content:space-between;align-items:center;gap:6px 12px;flex-wrap:wrap;padding:10px 18px;border-bottom:1px solid var(--border);font-size:.76rem;font-weight:600;color:var(--muted)}
+.pr-lhead .pr-legend{margin:0;gap:10px;font-weight:400}
+#pr-opp-list{padding:6px 18px 8px}
+.pr-detail{padding:0;display:flex;flex-direction:column}
+.pr-dhead{padding:16px 20px 0;flex-shrink:0;border-bottom:1px solid var(--border)}
+.pr-dtitle{display:flex;justify-content:space-between;gap:12px;align-items:flex-start}
+.pr-dact{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-top:12px}
+.pr-dact-r{margin-left:auto;display:flex;gap:2px;align-items:center;flex-wrap:wrap}
+.pr-dact-g{display:inline-flex;gap:6px;align-items:center}
+.pr-ib{padding:5px 7px!important}
+.pr-jump{display:flex;gap:2px;overflow-x:auto;scrollbar-width:none;margin:8px -6px 0}
+.pr-jump::-webkit-scrollbar{display:none}
+.pr-jump button{flex-shrink:0;background:none;border:none;border-bottom:2px solid transparent;color:var(--muted);font:inherit;font-size:.74rem;font-weight:600;padding:7px 8px 8px;cursor:pointer;white-space:nowrap;transition:color .15s ease}
+.pr-jump button:hover{color:var(--text)}
+.pr-jump button.on{color:#93C5FD;border-bottom-color:var(--blue)}
+.pr-jump.fr{-webkit-mask-image:linear-gradient(to right,#000 calc(100% - 40px),transparent);mask-image:linear-gradient(to right,#000 calc(100% - 40px),transparent)}
+.pr-jump.fl{-webkit-mask-image:linear-gradient(to left,#000 calc(100% - 40px),transparent);mask-image:linear-gradient(to left,#000 calc(100% - 40px),transparent)}
+.pr-jump.fl.fr{-webkit-mask-image:linear-gradient(to right,transparent,#000 40px,#000 calc(100% - 40px),transparent);mask-image:linear-gradient(to right,transparent,#000 40px,#000 calc(100% - 40px),transparent)}
+.pr-dbody{position:relative;padding:0 20px 20px}
+@media (min-width:1151px){
+  .pr-pane{position:sticky;top:16px;height:var(--pr-pane-h,calc(100vh - 32px))}
+  #pr-opp-list,.pr-dbody{flex:1;min-height:0;overflow-y:auto}
+}
+/* Laptop widths: some buttons show just their icon (the label is in the tooltip), and list rows drop the stage line
+   (it's on the job's page) so the names have room. */
+@media (min-width:1151px) and (max-width:1440px){
+  .pr-dact .pr-hm{display:none}
+  .pr-panes #pr-opp-list .pr-li-r .pr-sub{display:none}
+}
 .pr-chips{display:flex;flex-wrap:wrap;gap:6px}
 .pr-chip{display:inline-flex;align-items:center;font-size:.73rem;padding:4px 10px;border-radius:99px;background:rgba(255,255,255,.045);border:1px solid var(--border);color:var(--text);font-family:inherit}
 .pr-chip.auto{border-color:rgba(59,130,246,.35);color:#93C5FD;background:rgba(59,130,246,.08)}
@@ -12009,7 +12041,7 @@ const PR_WON=['awarded','in_progress','completed'];
 const PR_OPEN=['estimating','submitted','awaiting_decision'];
 const PR_PLANT=new Set(['excavators','loaders_skid_steers','rollers_compaction','trucks_tippers','dumpers','water_carts','vac_trucks','attachments','small_plant']);
 const PR_LBL={verified:['badge-green','✓ Verified','✓','Checked against a source'],ai:['badge-purple','✦ AI recommendation','✦','The AI’s suggestion, not a fact'],lead:['badge-amber','? Unverified lead','?','Not confirmed — check before acting']};
-let _prView='overview',_prLastView=null,_prOppSel=null,_prOppStatus='active',_prInside=false,_prOppQ='',_prCoSel=null,_prCoStage=null,_prCoQ='',_prCoMode='list',_prComSel=null;
+let _prView='overview',_prLastView=null,_prDetailKey='',_prOppSel=null,_prOppStatus='active',_prInside=false,_prOppQ='',_prCoSel=null,_prCoStage=null,_prCoQ='',_prCoMode='list',_prComSel=null;
 let _prMap=null,_prCircle=null,_prTiles=null,_prPins={},_prMapStyle='map',_prLoc=null,_prLocTimer=null,_prTmp=null,_prPinPick=null;
 try{_prPinPick=localStorage.getItem('ap_pr_pin');}catch(e){}
 let _prFeedBusy=false,_prFeedTried=false,_prFeedErr=null;
@@ -12426,7 +12458,11 @@ function renderProspect(){
   const tabChanged=_prView!==_prLastView;_prLastView=_prView;
   // Keep the list where it was when a row is picked (the list scrolls on its own on narrow screens).
   const keep=tabChanged?{}:Object.fromEntries(['pr-opp-list','pr-co-list'].map(id=>[id,document.getElementById(id)?.scrollTop||0]));
+  // A job redrawn after a change (a rating, a fit check) stays where it was scrolled to; another job starts at the top.
+  const dKey=()=>_prView!=='opps'?'':_prOppStatus==='coming'?'c:'+_prComSel:'o:'+_prOppSel;
+  const prevKey=_prDetailKey,prevTop=document.getElementById('pr-dbody')?.scrollTop||0;
   const body=_prView==='opps'?_prOppsView(d,cos):_prView==='cos'?_prCosView(d,cos):_prView==='profile'?_prProfileView(d):_prView==='assistant'?_prAssistantView():_prOverview(d,cos);
+  _prDetailKey=dKey();
   renderShell(`
   <div class="page-header" style="margin-bottom:16px"><div>
       <div class="page-title">Prospect</div>
@@ -12438,6 +12474,11 @@ function renderProspect(){
     <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><button class="btn btn-outline" id="pr-feed-btn" onclick="_prRunFeeds()"${_prFeedBusy?' disabled':''} title="Check the NSW Planning Portal for new construction certificates and development applications near you">${_prFeedBtnHTML()}</button><button class="btn btn-blue" onclick="_prOppForm()">${icon('plus')} Add opportunity</button></div></div>
   <div class="proj-tabs" style="margin-bottom:18px">${[['overview','Overview'],['opps','Opportunities'],['cos','Companies'],['profile','Company profile'],['assistant','Assistant']].map(([k,l])=>`<button class="proj-tab${_prView===k?' active':''}" onclick="_prGo('${k}')">${l}</button>`).join('')}</div>
   <div class="${tabChanged?'pr-view':''}">${body}</div>`,'prospect');
+  if(_prView==='opps'){
+    _prPaneFit();
+    const db=document.getElementById('pr-dbody');if(db&&!tabChanged&&prevTop&&_prDetailKey===prevKey)db.scrollTop=prevTop;
+    _prJumpInit();
+  }
   Object.entries(keep).forEach(([id,top])=>{const el=document.getElementById(id);if(el&&top)el.scrollTop=top;});
   // On a phone the tab bar scrolls sideways: keep the open tab in view.
   const tb=document.querySelector('.main .proj-tabs'),ta=tb&&tb.querySelector('.proj-tab.active');
@@ -12741,29 +12782,85 @@ function _prOppListHTML(d,list){
     <div class="pr-li-sub" style="margin-left:26px">${esc(sub.filter(Boolean).join(' · '))||'No details yet'}</div></div></div>
     <div class="pr-li-r">${!o.fit&&o.cost?`<div class="pr-val">${_prMoney(o.cost)}</div>`:_prFitPill(o.fit)}<div class="pr-sub" style="margin-top:4px">${esc(o.stage||'Stage not set')}</div></div></div>`;}).join('');
 }
-window._prRefreshOppList=()=>{const d=_prGet(),el=document.getElementById('pr-opp-list');if(el)el.innerHTML=_prOppStatus==='coming'?_prComingListHTML(d,_prComingFiltered(d)):_prOppListHTML(d,_prOppFiltered(d));};
+window._prRefreshOppList=()=>{
+  const d=_prGet(),el=document.getElementById('pr-opp-list'),list=_prOppStatus==='coming'?_prComingFiltered(d):_prOppFiltered(d);if(!el)return;
+  el.innerHTML=_prOppStatus==='coming'?_prComingListHTML(d,list):_prOppListHTML(d,list);
+  const n=document.getElementById('pr-opp-count');if(n)n.textContent=_prListCount(list.length);
+};
 function _prOppsView(d,cos){
   const r=d.profile.radius_km||100,n=s=>s==='coming'?d.coming.length:d.opportunities.filter(o=>s==='active'?o.status!=='dismissed':o.status===s).length,coming=_prOppStatus==='coming';
-  let listHTML,detail;
+  let listHTML,detail,count;
   if(coming){
     const list=_prComingFiltered(d);if(!list.some(c=>c.id===_prComSel))_prComSel=list[0]?.id||null;
-    listHTML=_prComingListHTML(d,list);detail=_prComingDetail(d,d.coming.find(c=>c.id===_prComSel));
+    listHTML=_prComingListHTML(d,list);detail=_prComingDetail(d,d.coming.find(c=>c.id===_prComSel));count=_prListCount(list.length);
   }else{
     const list=_prOppFiltered(d);if(!list.some(o=>o.id===_prOppSel))_prOppSel=list[0]?.id||null;
-    listHTML=_prOppListHTML(d,list);detail=_prOppDetail(d,cos,d.opportunities.find(o=>o.id===_prOppSel));
+    listHTML=_prOppListHTML(d,list);detail=_prOppDetail(d,cos,d.opportunities.find(o=>o.id===_prOppSel));count=_prListCount(list.length);
   }
   return`<div class="pr-filters">
       <div class="pr-seg">${[['active','Active'],['new','New'],['saved','Saved'],['dismissed','Dismissed'],['coming','Coming up']].map(([k,l])=>`<button class="${_prOppStatus===k?'on':''}" onclick="_prOppStatus='${k}';renderProspect()"${k==='coming'?' title="Development applications: work coming before a builder is appointed"':''}>${l} <span style="opacity:.6">${n(k)}</span></button>`).join('')}</div>
       <input class="form-input" placeholder="${coming?'Search address, council or type':'Search projects, clients, contractors'}" value="${esc(_prOppQ)}" oninput="_prOppQ=this.value;_prRefreshOppList()">
       <label class="pr-toggle"><input type="checkbox" ${_prInside?'checked':''} onchange="_prInside=this.checked;renderProspect()"> Inside ${r} km only</label>
-      <div class="pr-legend">${['verified','ai','lead'].map(k=>`<span>${_prMark(k)} ${PR_LBL[k][1].slice(2)}</span>`).join('')}</div>
     </div>
     ${_prTypeChipsHTML(coming?_prComingBase(d):_prOppBase(d))}
-    <div class="pr-split">
-      <div class="card" style="padding:8px 18px" id="pr-opp-list">${listHTML}</div>
-      <div>${detail}</div>
+    <div class="pr-split pr-panes">
+      <div class="card pr-pane pr-lpane">
+        <div class="pr-lhead"><span id="pr-opp-count">${count}</span><div class="pr-legend">${['verified','ai','lead'].map(k=>`<span>${_prMark(k)} ${PR_LBL[k][1].slice(2)}</span>`).join('')}</div></div>
+        <div id="pr-opp-list">${listHTML}</div>
+      </div>
+      ${detail}
     </div>`;
 }
+const _prListCount=n=>_prOppStatus==='coming'?`${n} development application${n!==1?'s':''}`:`${n} job${n!==1?'s':''}`;
+// On wide screens the list and the job each scroll in their own pane, sized to fill the window below the filters.
+function _prPaneFit(){
+  const s=document.querySelector('.main .pr-panes');if(!s)return;
+  const top=s.getBoundingClientRect().top+window.scrollY,h=Math.max(480,Math.round(window.innerHeight-top-16));
+  s.style.setProperty('--pr-pane-h',h+'px');
+  // The page's own bottom padding can still leave a few pixels of page scroll: take them off too.
+  const over=document.documentElement.scrollHeight-window.innerHeight;
+  if(over>0&&over<80&&h-over>=480)s.style.setProperty('--pr-pane-h',(h-over)+'px');
+}
+window.addEventListener('resize',()=>{if(getRoute().page==='prospect')_prPaneFit();});
+// Section links at the top of a job's panel. Built from the sections the page has, so they always match it.
+const PR_JUMP={'Project':'Project','From the Planning Portal':'Planning Portal','Approvals at this site':'Approvals','Development application':'Application','Why it fits':'Fit','Fit for Astrea':'Fit',
+  'Relationship path':'Relationship','Similar past jobs':'Similar jobs','Next action':'Next action','What happens next':'Next steps','Follow-ups':'Follow-ups','Sources':'Sources','Source':'Source'};
+const _prPaneScroll=b=>!!b&&getComputedStyle(b).overflowY==='auto';
+function _prJumpInit(){
+  const nav=document.getElementById('pr-jump'),body=document.getElementById('pr-dbody');if(!nav||!body)return;
+  const secs=[...body.querySelectorAll('.pr-section')].filter(s=>PR_JUMP[s.textContent.trim()]);
+  secs.forEach((s,i)=>{s.dataset.j=i;});
+  nav.innerHTML=secs.map((s,i)=>`<button type="button" onclick="_prJump(${i})">${PR_JUMP[s.textContent.trim()]}</button>`).join('');
+  _prJumpLock=null;body.onscroll=_prJumpSpy;nav.onscroll=_prJumpFade;_prJumpSpy();
+}
+// The highlighted link is the last section that has reached the top of the panel. A clicked link stays highlighted
+// (short sections at the very end can't scroll up to the top).
+let _prJumpLock=null,_prJumpT=null;
+function _prJumpSpy(){
+  const nav=document.getElementById('pr-jump'),body=document.getElementById('pr-dbody');if(!nav||!body)return;
+  const secs=[...body.querySelectorAll('.pr-section[data-j]')];let on=0;
+  if(_prJumpLock!=null)on=_prJumpLock;
+  else if(_prPaneScroll(body)){const line=body.scrollTop+48;secs.forEach((s,i)=>{if(s.offsetTop<=line)on=i;});}
+  [...nav.children].forEach((b,i)=>b.classList.toggle('on',i===on));
+  // When the links don't all fit, the strip scrolls sideways: keep the highlighted one in view.
+  const b=nav.children[on];
+  if(b&&nav.scrollWidth>nav.clientWidth){
+    const nr=nav.getBoundingClientRect(),br=b.getBoundingClientRect();
+    if(br.right>nr.right)nav.scrollLeft+=br.right-nr.right+16;else if(br.left<nr.left)nav.scrollLeft-=nr.left-br.left+16;
+  }
+  _prJumpFade();
+}
+// A fade on the edge that has more links past it.
+function _prJumpFade(){
+  const nav=document.getElementById('pr-jump');if(!nav)return;
+  nav.classList.toggle('fl',nav.scrollLeft>2);nav.classList.toggle('fr',nav.scrollLeft+nav.clientWidth<nav.scrollWidth-2);
+}
+window._prJump=i=>{
+  const body=document.getElementById('pr-dbody'),s=body&&body.querySelector(`.pr-section[data-j="${i}"]`);if(!s)return;
+  _prJumpLock=i;_prJumpSpy();clearTimeout(_prJumpT);_prJumpT=setTimeout(()=>{_prJumpLock=null;},900);
+  if(_prPaneScroll(body))body.scrollTop=Math.max(0,s.offsetTop-8);
+  else window.scrollTo(0,s.getBoundingClientRect().top+window.scrollY-12);
+};
 /* ---------- Coming up: development applications (no builder yet) ---------- */
 function _prComingFiltered(d){
   const r=d.profile.radius_km||100,q=_prOppQ.trim().toLowerCase();
@@ -12801,11 +12898,20 @@ function _prComingDetail(d,c){
   const client=c.client
     ?`${esc(c.client)} <span class="pr-sub">added by you${c.client_at?' '+fmtDate(c.client_at):''}</span> ${co?`<a class="pr-link" onclick="_prGo('cos','${co.id}')">Open company</a> `:''}<a class="pr-link" onclick="_prComClientEdit('${id}')">Change</a>`
     :`<span class="pr-sub">Not in the Planning Portal’s data.</span> ${find} · <a class="pr-link" onclick="_prComClientEdit('${id}')">Add client</a>`;
-  return`<div class="card pr-sticky pr-view">
-    <div style="display:flex;justify-content:space-between;gap:12px;align-items:flex-start">
-      <div style="min-width:0"><div class="pr-h">${esc(_prComingName(c))}</div><div class="pr-sub" style="margin-top:3px">${esc(c.council||'')}${km!=null?` · ${km} km from office`:''}</div></div>
-      <div style="text-align:right;flex-shrink:0">${_prLbl('verified')}<div class="pr-sub" style="margin-top:4px">From the Planning Portal ${fmtDate(c.seen_at)}</div></div>
+  return`<div class="card pr-pane pr-detail pr-view">
+    <div class="pr-dhead">
+      <div class="pr-dtitle">
+        <div style="display:flex;gap:12px;align-items:center;min-width:0">${_prComLogo(c,cos,38)}<div style="min-width:0"><div class="pr-h">${esc(_prComingName(c))}</div><div class="pr-sub" style="margin-top:3px">${esc(c.council||'')}${km!=null?` · ${km} km from office`:''}</div></div></div>
+        <div style="text-align:right;flex-shrink:0">${_prLbl('verified')}<div class="pr-sub" style="margin-top:4px">From the Planning Portal ${fmtDate(c.seen_at)}</div></div>
+      </div>
+      <div class="pr-dact">
+        <button class="btn btn-blue btn-sm" onclick="_prComTrack('${id}')">${icon('star')} Track as opportunity</button>
+        ${c.client?`<button class="btn btn-outline btn-sm pr-ai" onclick="_prEoiOpen('da','${id}')">${CLAUDE_ICON_SVG}${c.eoi?.sent_at?'EOI sent '+fmtDate(c.eoi.sent_at):c.eoi?'Open EOI draft':'Draft EOI'}</button>`:''}
+        <span class="pr-dact-r"><button class="btn btn-ghost btn-sm" style="color:var(--red)" title="Hide this application. It won’t come back." onclick="_prComHide('${id}')">Hide</button></span>
+      </div>
+      <nav class="pr-jump" id="pr-jump"></nav>
     </div>
+    <div class="pr-dbody" id="pr-dbody">
     ${_prSiteMapHTML(c)}
     <div class="pr-section">Development application</div>
     <div class="pr-kv"><div class="k">Client (applicant)</div><div class="v" id="pr-com-client">${client}</div>${kv('Application',esc(c.id)+(c.council_ref?` · council ref ${esc(c.council_ref)}`:''))}${kv('Status',esc(c.status))}${kv('Lodged',c.lodged?fmtDate(c.lodged):'')}${kv('Value',c.cost?`${fmtAUD(c.cost)} <span class="pr-sub">applicant’s estimate</span>`:'')}${kv('Development',esc((c.types||[]).join(', ')))}${size?kv('Size',esc(size)):''}${more}</div>
@@ -12819,10 +12925,6 @@ function _prComingDetail(d,c){
     <div class="pr-text">This is the planning approval stage, so a builder usually isn’t appointed yet. The Planning Portal’s open data doesn’t name the applicant, but the council’s DA tracker usually does: use Find the applicant, then add them as the client. Track it and Prospect adds the builder when the construction certificate is lodged.</div>
     <div class="pr-section">Source</div>
     <div class="pr-src"><a href="${esc(PR_FEED_SRC.da)}" target="_blank" rel="noopener">${icon('link')} <span class="pr-ellipsis">NSW Planning Portal · development application ${esc(c.id)}</span></a><span class="pr-sub" style="white-space:nowrap">planningportal.nsw.gov.au</span></div>
-    <div class="pr-actions">
-      <button class="btn btn-blue btn-sm" onclick="_prComTrack('${esc(c.id)}')">${icon('star')} Track as opportunity</button>
-      ${c.client?`<button class="btn btn-outline btn-sm pr-ai" onclick="_prEoiOpen('da','${esc(c.id)}')">${CLAUDE_ICON_SVG}${c.eoi?.sent_at?'EOI sent '+fmtDate(c.eoi.sent_at):c.eoi?'Open EOI draft':'Draft EOI'}</button>`:''}
-      <button class="btn btn-ghost btn-sm" style="color:var(--red);margin-left:auto" title="Hide this application. It won’t come back." onclick="_prComHide('${esc(c.id)}')">Hide</button>
     </div>
   </div>`;
 }
@@ -13269,11 +13371,30 @@ function _prOppDetail(d,cos,o){
   const km=_prKm(o),src=o.sources||[],co=_prFindCo(cos,o.client),hc=_prFindCo(cos,o.hc);
   const fus=d.followups.filter(f=>f.opp_id===o.id&&!f.done_at);
   const kv=(k,v)=>`<div class="k">${k}</div><div class="v">${v||'<span class="pr-sub">—</span>'}</div>`;
-  return`<div class="card pr-sticky pr-view">
-    <div style="display:flex;justify-content:space-between;gap:12px;align-items:flex-start">
-      <div style="min-width:0"><div class="pr-h">${esc(o.name)}</div><div class="pr-sub" style="margin-top:3px">${esc(o.location||'No location')}${km!=null?` · ${km} km from office`:''}</div></div>
-      <div style="text-align:right;flex-shrink:0">${_prLbl(o.label)}<div class="pr-sub" style="margin-top:4px">${o.checked_at?'Checked '+fmtDate(o.checked_at):'Not checked yet'}</div></div>
+  // The title and every action sit in the panel's header, so they stay in view while the details scroll.
+  return`<div class="card pr-pane pr-detail pr-view">
+    <div class="pr-dhead">
+      <div class="pr-dtitle">
+        <div style="display:flex;gap:12px;align-items:center;min-width:0">${_prOppLogo(o,cos,38)}<div style="min-width:0"><div class="pr-h">${esc(o.name)}</div><div class="pr-sub" style="margin-top:3px">${esc(o.location||'No location')}${km!=null?` · ${km} km from office`:''}</div></div></div>
+        <div style="text-align:right;flex-shrink:0">${_prLbl(o.label)}<div class="pr-sub" style="margin-top:4px">${o.checked_at?'Checked '+fmtDate(o.checked_at):'Not checked yet'}</div></div>
+      </div>
+      <div class="pr-dact">
+        <button class="btn ${o.status==='saved'?'btn-outline':'btn-blue'} btn-sm" onclick="_prOppToggleSave('${o.id}')">${icon('star')} ${o.status==='saved'?'Saved':'Save'}</button>
+        <button class="btn btn-outline btn-sm pr-ai" onclick="_prEoiOpen('opp','${o.id}')">${CLAUDE_ICON_SVG}${o.eoi?.sent_at?'EOI sent '+fmtDate(o.eoi.sent_at):o.eoi?'Open EOI draft':'Draft EOI'}</button>
+        <button class="btn btn-outline btn-sm" title="Set follow-up" onclick="_prFuForm({opp_id:'${o.id}'})">${icon('calendar')}<span class="pr-hm"> Set follow-up</span></button>
+        <button class="btn btn-outline btn-sm" title="Invited to tender? Create a project from this job" onclick="_prOppToProject('${o.id}')"><span class="pr-hm">Invited? </span>Create project</button>
+        <span class="pr-dact-g"><select class="form-input pr-mini" title="Priority" onchange="_prOppSet('${o.id}','priority',this.value)">${['High','Medium','Low'].map(p=>`<option value="${p}"${(o.priority||'Medium')===p?' selected':''}>${p} priority</option>`).join('')}</select>
+        <select class="form-input pr-mini" title="Your fit rating" onchange="_prOppSet('${o.id}','fit',this.value)"><option value="">Fit not set</option>${PR_FITS.map(f=>`<option value="${f}"${o.fit===f?' selected':''}>${f} fit</option>`).join('')}</select></span>
+        <span class="pr-dact-r">
+          <button class="btn btn-ghost btn-sm pr-ib" title="Edit opportunity" onclick="_prOppForm('${o.id}')">${icon('edit')}</button>
+          ${src.length?`<button class="btn btn-ghost btn-sm" title="Checked today: you’ve checked the details against the source" onclick="_prOppChecked('${o.id}')">${icon('check')}<span class="pr-hm"> Checked today</span></button>`:''}
+          ${o.status==='dismissed'?`<button class="btn btn-ghost btn-sm" onclick="_prOppSet('${o.id}','status','new')">Restore</button>`:`<button class="btn btn-ghost btn-sm" style="color:var(--red)" onclick="_prOppSet('${o.id}','status','dismissed')">Dismiss</button>`}
+          <button class="btn btn-ghost btn-sm pr-ib" style="color:var(--red)" title="Delete opportunity" onclick="_prOppDelete('${o.id}')">${icon('trash')}</button>
+        </span>
+      </div>
+      <nav class="pr-jump" id="pr-jump"></nav>
     </div>
+    <div class="pr-dbody" id="pr-dbody">
     ${_prSiteMapHTML(o)}
     <div class="pr-section">Project</div>
     <div class="pr-kv">${kv('Client',esc(o.client)+(co?` <a class="pr-link" onclick="_prGo('cos','${co.id}')">Open company</a>`:''))}${kv('Head contractor',esc(o.hc)+(hc&&hc!==co?` <a class="pr-link" onclick="_prGo('cos','${hc.id}')">Open company</a>`:o.hc&&!hc&&o.src?` <a class="pr-link" onclick="_prAddBuilderFromOpp('${o.id}')">Add to Companies</a>`:''))}${kv('Stage',esc(o.stage))}${kv('Value',esc(o.value))}</div>
@@ -13292,19 +13413,6 @@ function _prOppDetail(d,cos,o){
     ${fus.length?`<div class="pr-section">Follow-ups</div>${fus.map(f=>_prFuRow(d,f,true)).join('')}`:''}
     <div class="pr-section">Sources</div>
     ${src.length?src.map(s=>`<div class="pr-src"><a href="${esc(_prSafeUrl(s.url))}" target="_blank" rel="noopener">${icon('link')} <span class="pr-ellipsis">${esc(s.title||_prDomain(s.url)||s.url)}</span></a><span class="pr-sub" style="white-space:nowrap">${esc(_prDomain(s.url))}</span></div>`).join(''):'<div class="pr-sub">No source added. Add the link where you found it so it can be checked.</div>'}
-    <div class="pr-actions">
-      <button class="btn ${o.status==='saved'?'btn-outline':'btn-blue'} btn-sm" onclick="_prOppToggleSave('${o.id}')">${icon('star')} ${o.status==='saved'?'Saved':'Save'}</button>
-      <select class="form-input pr-mini" onchange="_prOppSet('${o.id}','priority',this.value)">${['High','Medium','Low'].map(p=>`<option value="${p}"${(o.priority||'Medium')===p?' selected':''}>${p} priority</option>`).join('')}</select>
-      <select class="form-input pr-mini" onchange="_prOppSet('${o.id}','fit',this.value)"><option value="">Fit not set</option>${PR_FITS.map(f=>`<option value="${f}"${o.fit===f?' selected':''}>${f} fit</option>`).join('')}</select>
-      <button class="btn btn-outline btn-sm" onclick="_prOppForm('${o.id}')">${icon('edit')} Edit</button>
-      <button class="btn btn-outline btn-sm" onclick="_prFuForm({opp_id:'${o.id}'})">Set follow-up</button>
-    </div>
-    <div class="pr-actions" style="margin-top:8px;padding-top:0;border-top:none">
-      ${src.length?`<button class="btn btn-ghost btn-sm" onclick="_prOppChecked('${o.id}')">${icon('check')} Checked today</button>`:''}
-      <button class="btn btn-ghost btn-sm" onclick="_prOppToProject('${o.id}')">Invited? Create project</button>
-      <button class="btn btn-outline btn-sm pr-ai" onclick="_prEoiOpen('opp','${o.id}')">${CLAUDE_ICON_SVG}${o.eoi?.sent_at?'EOI sent '+fmtDate(o.eoi.sent_at):o.eoi?'Open EOI draft':'Draft EOI'}</button>
-      ${o.status==='dismissed'?`<button class="btn btn-ghost btn-sm" style="margin-left:auto" onclick="_prOppSet('${o.id}','status','new')">Restore</button>`:`<button class="btn btn-ghost btn-sm" style="color:var(--red);margin-left:auto" onclick="_prOppSet('${o.id}','status','dismissed')">Dismiss</button>`}
-      <button class="btn btn-ghost btn-sm" style="color:var(--red)" title="Delete opportunity" onclick="_prOppDelete('${o.id}')">${icon('trash')}</button>
     </div>
   </div>`;
 }
