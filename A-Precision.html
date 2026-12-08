@@ -741,6 +741,8 @@ select.tr-in{text-align:left;cursor:pointer;-webkit-appearance:none;appearance:n
 #pr-oppmap{height:clamp(240px,32vh,360px);background:#0B1220;isolation:isolate}
 .pr-oppmap-bar{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;padding:6px 8px;background:rgba(10,14,26,.6);border-top:1px solid var(--border);font-size:.74rem}
 :is(#pr-map,#pr-oppmap).leaflet-container{background:#0B1220;font-family:inherit}
+/* Hairline gaps between map tiles on scaled screens (Windows at 125%, browser zoom): adding the tiles' edges together fills them. */
+:is(#pr-map,#pr-oppmap) .leaflet-tile{mix-blend-mode:plus-lighter}
 :is(#pr-map,#pr-oppmap) .leaflet-bar{border:1px solid var(--bh)!important;box-shadow:none!important}
 :is(#pr-map,#pr-oppmap) .leaflet-bar a,:is(#pr-map,#pr-oppmap) .leaflet-bar a:hover{background:var(--s2);color:var(--text);border-bottom-color:var(--border)}
 :is(#pr-map,#pr-oppmap) .leaflet-control-attribution{background:rgba(7,12,24,.75)!important;color:var(--muted2)!important;font-size:.62rem!important}
@@ -796,14 +798,22 @@ html:has(#pr-mapcard.pr-full){overflow:hidden}
 .pr-dhead{padding:16px 20px 0;flex-shrink:0;border-bottom:1px solid var(--border)}
 .pr-dtitle{display:flex;justify-content:space-between;gap:12px;align-items:flex-start}
 .pr-dact{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-top:12px}
-.pr-dact-r{margin-left:auto;display:flex;gap:2px;align-items:center;flex-wrap:wrap}
-.pr-dact-g{display:inline-flex;gap:6px;align-items:center}
+.pr-dact-r{margin-left:auto;display:flex;gap:6px;align-items:center;flex-wrap:wrap}
 .pr-ib{padding:5px 7px!important}
 .pr-jump{display:flex;gap:2px;overflow-x:auto;scrollbar-width:none;margin:8px -6px 0}
 .pr-jump::-webkit-scrollbar{display:none}
 .pr-jump button{flex-shrink:0;background:none;border:none;border-bottom:2px solid transparent;color:var(--muted);font:inherit;font-size:.74rem;font-weight:600;padding:7px 8px 8px;cursor:pointer;white-space:nowrap;transition:color .15s ease}
 .pr-jump button:hover{color:var(--text)}
 .pr-jump button.on{color:#93C5FD;border-bottom-color:var(--blue)}
+/* Priority and fit as quiet pills rather than form boxes. */
+.pr-pill{appearance:none;-webkit-appearance:none;height:28px;padding:0 26px 0 11px;border-radius:99px;border:1px solid var(--border);background:rgba(255,255,255,.03) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='10' viewBox='0 0 24 24' fill='none' stroke='%238FA3BF' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E") no-repeat right 10px center;color:var(--muted);font:inherit;font-size:.74rem;font-weight:500;cursor:pointer;transition:border-color .15s ease,color .15s ease}
+.pr-pill:hover{border-color:var(--bh);color:var(--text)}
+.pr-pill:focus-visible{outline:2px solid var(--blue);outline-offset:1px}
+.pr-pill option{background:var(--surface);color:var(--text)}
+.pr-more .lifecycle-menu{min-width:220px;margin-top:4px}
+.pr-more .lc-item{display:flex;align-items:center;gap:8px}
+.pr-jump button:focus{outline:none}
+.pr-jump button:focus-visible{outline:2px solid var(--blue);outline-offset:-2px;border-radius:4px}
 .pr-jump.fr{-webkit-mask-image:linear-gradient(to right,#000 calc(100% - 40px),transparent);mask-image:linear-gradient(to right,#000 calc(100% - 40px),transparent)}
 .pr-jump.fl{-webkit-mask-image:linear-gradient(to left,#000 calc(100% - 40px),transparent);mask-image:linear-gradient(to left,#000 calc(100% - 40px),transparent)}
 .pr-jump.fl.fr{-webkit-mask-image:linear-gradient(to right,transparent,#000 40px,#000 calc(100% - 40px),transparent);mask-image:linear-gradient(to right,transparent,#000 40px,#000 calc(100% - 40px),transparent)}
@@ -812,9 +822,8 @@ html:has(#pr-mapcard.pr-full){overflow:hidden}
   .pr-pane{position:sticky;top:16px;height:var(--pr-pane-h,calc(100vh - 32px))}
   #pr-opp-list,.pr-dbody{flex:1;min-height:0;overflow-y:auto}
 }
-/* Laptop widths: some buttons show just their icon (the label is in the tooltip), and the list keeps a bit more room. */
+/* Laptop widths: the list keeps a bit more room. */
 @media (min-width:1151px) and (max-width:1440px){
-  .pr-dact .pr-hm{display:none}
   .pr-panes{grid-template-columns:minmax(0,.85fr) minmax(0,1.15fr)}
 }
 /* The list drops each row's stage line (it's on the job's page) when its pane is too narrow for it, so the names have room. */
@@ -12830,6 +12839,12 @@ function _prPaneFit(){
   if(over>0&&over<80&&h-over>=480)s.style.setProperty('--pr-pane-h',(h-over)+'px');
 }
 window.addEventListener('resize',()=>{if(getRoute().page==='prospect')_prPaneFit();});
+// A "⋯" menu for the less-used actions. Each item is [label, onclick, tooltip, danger]; '-' is a divider and null is skipped.
+function _prMoreMenu(key,items){
+  const rows=items.filter(Boolean).map(i=>i==='-'?'<div class="lc-sep"></div>'
+    :`<div class="lc-item${i[3]?' danger':''}"${i[2]?` title="${esc(i[2])}"`:''} onclick="this.closest('.lifecycle-menu').classList.remove('open');${i[1]}">${i[0]}</div>`).join('');
+  return`<div class="lifecycle-dropdown pr-more"><button type="button" class="btn btn-ghost btn-sm pr-ib" title="More actions" aria-label="More actions" onclick="toggleLCMenu('${key}')"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="19" cy="12" r="1.8"/></svg></button><div class="lifecycle-menu" id="lc-${key}">${rows}</div></div>`;
+}
 // Section links at the top of a job's panel. Built from the sections the page has, so they always match it.
 const PR_JUMP={'Project':'Project','From the Planning Portal':'Planning Portal','Approvals at this site':'Approvals','Development application':'Application','Why it fits':'Fit','Fit for Astrea':'Fit',
   'Relationship path':'Relationship','Similar past jobs':'Similar jobs','Next action':'Next action','What happens next':'Next steps','Follow-ups':'Follow-ups','Sources':'Sources','Source':'Source'};
@@ -12915,7 +12930,7 @@ function _prComingDetail(d,c){
       <div class="pr-dact">
         <button class="btn btn-blue btn-sm" onclick="_prComTrack('${id}')">${icon('star')} Track as opportunity</button>
         ${c.client?`<button class="btn btn-outline btn-sm pr-ai" onclick="_prEoiOpen('da','${id}')">${CLAUDE_ICON_SVG}${c.eoi?.sent_at?'EOI sent '+fmtDate(c.eoi.sent_at):c.eoi?'Open EOI draft':'Draft EOI'}</button>`:''}
-        <span class="pr-dact-r"><button class="btn btn-ghost btn-sm" style="color:var(--red)" title="Hide this application. It won’t come back." onclick="_prComHide('${id}')">Hide</button></span>
+        <span class="pr-dact-r">${_prMoreMenu('com-'+id,[[icon('x')+' Hide this application',`_prComHide('${id}')`,'It won’t come back.',true]])}</span>
       </div>
       <nav class="pr-jump" id="pr-jump"></nav>
     </div>
@@ -12997,9 +13012,13 @@ function _prFeedFacts(o){
   const types=[...new Set([...certs.flatMap(c=>c.types||[]),...(o.types||[])])];
   const also=[...new Set([...certs.flatMap(c=>c.also||[]),...(da?.also||[])])];
   const tile=(v,l)=>`<div class="pr-rel-st"><b>${v}</b><span>${l}</span></div>`;
-  const tiles=[o.cost?tile(_prMoney(o.cost),'Declared value, applicant’s estimate'):'',site?tile(_prM2(site),'Site area'):'',
+  // The declared value is left out when the Project section's Value already shows it.
+  const valShown=o.cost&&String(o.value||'').includes(_prMoney(o.cost)),valTile=!!o.cost&&!valShown;
+  const tiles=[o.cost&&!valShown?tile(_prMoney(o.cost),'Declared value, applicant’s estimate'):'',site?tile(_prM2(site),'Site area'):'',
     gfa?tile(_prM2(gfa),'New floor area (GFA)'):gfaEx?tile(_prM2(gfaEx),'Floor area, entered as existing'):'',
     storeys?tile(storeys,'Storeys'):'',units?tile(units,'Units'):dw?tile(dw,'New dwellings'):'',lots?tile(lots,'Lots'):''].filter(Boolean);
+  // A lone value tile reads better as a line in the list below.
+  const showRow=tiles.length>1||(tiles.length===1&&!valTile);
   // Every approval at the site, newest first.
   const items=[...certs.map(c=>({k:'cc',d:c.lodged,x:c})),...(da?[{k:'da',d:da.lodged,x:da}]:[])].sort((a,b)=>String(b.d||'').localeCompare(String(a.d||'')));
   const when=x=>[_prStatusTxt(x),x.lodged?'lodged '+fmtDate(x.lodged):'',x.submitted&&x.submitted!==x.lodged?'submitted '+fmtDate(x.submitted):''].filter(Boolean).join(' · ');
@@ -13017,8 +13036,8 @@ function _prFeedFacts(o){
     </div>`;};
   return`<div class="pr-section">From the Planning Portal</div>
     ${o.update_note?`<div class="pr-note">${icon('alert')} ${esc(o.update_note)}</div>`:''}
-    ${tiles.length>1?`<div class="pr-facts">${tiles.join('')}</div>`:''}
-    <div class="pr-kv">${kv('Building use',esc(_prCap(o.use)))}${classes.length?kv('Building classes',_prClassChips(classes)):''}${kv('On the site now',now?`${esc(_prCap(now))} <span class="pr-sub">as entered by the applicant</span>`:'')}${kv('Development',esc(types.join(', ')))}${kv('Also covers',esc(also.map(_prTitle).join('; ')))}${tiles.length>1?'':kv('Declared value',o.cost?`${fmtAUD(o.cost)} <span class="pr-sub">applicant’s estimate</span>`:'')}${kv('Council',esc(o.council))}${items.length?'':kv('Lodged',o.lodged?fmtDate(o.lodged)+(o.pp_status?' · '+esc(o.pp_status):''):'')+kv('Planning Portal no.',esc((o.feed_ids||[]).join(', ')))}${o.builder_legal&&o.builder_legal.toLowerCase()!==String(o.hc||'').toLowerCase()?kv('Builder’s legal name',esc(o.builder_legal)):''}</div>
+    ${showRow?`<div class="pr-facts">${tiles.join('')}</div>`:''}
+    <div class="pr-kv">${kv('Building use',esc(_prCap(o.use)))}${classes.length?kv('Building classes',_prClassChips(classes)):''}${kv('On the site now',now?`${esc(_prCap(now))} <span class="pr-sub">as entered by the applicant</span>`:'')}${kv('Development',esc(types.join(', ')))}${kv('Also covers',esc(also.map(_prTitle).join('; ')))}${showRow||!valTile?'':kv('Declared value',o.cost?`${fmtAUD(o.cost)} <span class="pr-sub">applicant’s estimate</span>`:'')}${kv('Council',esc(o.council))}${items.length?'':kv('Lodged',o.lodged?fmtDate(o.lodged)+(o.pp_status?' · '+esc(o.pp_status):''):'')+kv('Planning Portal no.',esc((o.feed_ids||[]).join(', ')))}${o.builder_legal&&o.builder_legal.toLowerCase()!==String(o.hc||'').toLowerCase()?kv('Builder’s legal name',esc(o.builder_legal)):''}</div>
     ${items.length?`<div class="pr-section">Approvals at this site</div><div class="pr-tl">${items.map(row).join('')}</div>`
       :`<div class="pr-sub" style="margin-top:10px">Each certificate’s own dates, scope and value are added at the next Planning Portal check.</div>`}`;
 }
@@ -13389,15 +13408,17 @@ function _prOppDetail(d,cos,o){
       <div class="pr-dact">
         <button class="btn ${o.status==='saved'?'btn-outline':'btn-blue'} btn-sm" onclick="_prOppToggleSave('${o.id}')">${icon('star')} ${o.status==='saved'?'Saved':'Save'}</button>
         <button class="btn btn-outline btn-sm pr-ai" onclick="_prEoiOpen('opp','${o.id}')">${CLAUDE_ICON_SVG}${o.eoi?.sent_at?'EOI sent '+fmtDate(o.eoi.sent_at):o.eoi?'Open EOI draft':'Draft EOI'}</button>
-        <button class="btn btn-outline btn-sm" title="Set follow-up" onclick="_prFuForm({opp_id:'${o.id}'})">${icon('calendar')}<span class="pr-hm"> Set follow-up</span></button>
-        <button class="btn btn-outline btn-sm" title="Invited to tender? Create a project from this job" onclick="_prOppToProject('${o.id}')"><span class="pr-hm">Invited? </span>Create project</button>
-        <span class="pr-dact-g"><select class="form-input pr-mini" title="Priority" onchange="_prOppSet('${o.id}','priority',this.value)">${['High','Medium','Low'].map(p=>`<option value="${p}"${(o.priority||'Medium')===p?' selected':''}>${p} priority</option>`).join('')}</select>
-        <select class="form-input pr-mini" title="Your fit rating" onchange="_prOppSet('${o.id}','fit',this.value)"><option value="">Fit not set</option>${PR_FITS.map(f=>`<option value="${f}"${o.fit===f?' selected':''}>${f} fit</option>`).join('')}</select></span>
+        <button class="btn btn-ghost btn-sm" title="Set a follow-up" onclick="_prFuForm({opp_id:'${o.id}'})">${icon('calendar')} Follow-up</button>
+        <button class="btn btn-ghost btn-sm" title="Invited to tender? Create a project from this job" onclick="_prOppToProject('${o.id}')">${icon('plus')} Project</button>
         <span class="pr-dact-r">
-          <button class="btn btn-ghost btn-sm pr-ib" title="Edit opportunity" onclick="_prOppForm('${o.id}')">${icon('edit')}</button>
-          ${src.length?`<button class="btn btn-ghost btn-sm" title="Checked today: you’ve checked the details against the source" onclick="_prOppChecked('${o.id}')">${icon('check')}<span class="pr-hm"> Checked today</span></button>`:''}
-          ${o.status==='dismissed'?`<button class="btn btn-ghost btn-sm" onclick="_prOppSet('${o.id}','status','new')">Restore</button>`:`<button class="btn btn-ghost btn-sm" style="color:var(--red)" onclick="_prOppSet('${o.id}','status','dismissed')">Dismiss</button>`}
-          <button class="btn btn-ghost btn-sm pr-ib" style="color:var(--red)" title="Delete opportunity" onclick="_prOppDelete('${o.id}')">${icon('trash')}</button>
+          <select class="pr-pill" title="Priority" onchange="_prOppSet('${o.id}','priority',this.value)">${['High','Medium','Low'].map(p=>`<option value="${p}"${(o.priority||'Medium')===p?' selected':''}>${p} priority</option>`).join('')}</select>
+          <select class="pr-pill" title="Your fit rating" onchange="_prOppSet('${o.id}','fit',this.value)"><option value="">Fit not set</option>${PR_FITS.map(f=>`<option value="${f}"${o.fit===f?' selected':''}>${f} fit</option>`).join('')}</select>
+          ${_prMoreMenu('opp-'+o.id,[
+            [icon('edit')+' Edit details',`_prOppForm('${o.id}')`],
+            src.length?[icon('check')+' Mark as checked today',`_prOppChecked('${o.id}')`,'You’ve checked the details against the source']:null,
+            '-',
+            o.status==='dismissed'?[icon('back')+' Restore to the list',`_prOppSet('${o.id}','status','new')`]:[icon('x')+' Dismiss',`_prOppSet('${o.id}','status','dismissed')`,'Hide it from Active. You can restore it from Dismissed.'],
+            [icon('trash')+' Delete',`_prOppDelete('${o.id}')`,'',true]])}
         </span>
       </div>
       <nav class="pr-jump" id="pr-jump"></nav>
